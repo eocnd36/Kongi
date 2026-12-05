@@ -94,6 +94,9 @@ final class ExtensionStore: ObservableObject {
     }
 
     func isEnabled(_ item: Installed) -> Bool { !disabled.contains(item.id) }
+
+    /// 설치된 공식 Codex 확장 (설정의 Codex 탭이 이것으로 Codex를 관리합니다)
+    var codex: Installed? { installed.first { $0.id == "eocnd36--Kongi--extensions--codex" } }
     func isRunning(_ item: Installed) -> Bool { running[item.id] != nil }
 
     func start() {
@@ -294,6 +297,42 @@ final class ExtensionStore: ObservableObject {
 
     static var language: String { AppLanguage.override ?? Bundle.main.preferredLocalizations.first ?? "en" }
 
+    // MARK: 쓰던 것과 최근 입력
+
+    /// 섬이 접혀도 쓰던 입력·선택·결과를 잠시 그대로 (메모리에만, 앱을 끄면 사라짐)
+    struct ActionDraft {
+        var input: String
+        var choice: String
+        var extra: [String: String]
+        var sessionId: String?
+        var result: (text: String, failed: Bool)?
+        var resultNote: String?
+        var questions: [ActionOutput.Question]
+        var answers: [String]
+        var answered: [ActionContext.Answer]
+        var savedAt: Date
+    }
+    static let draftLifetime: TimeInterval = 3 * 60
+    var drafts: [String: ActionDraft] = [:]
+
+    /// 실행할 때 보낸 입력 (이 Mac에만 저장, 일마다 최근 20개)
+    func history(for ref: ActionRef) -> [String] {
+        UserDefaults.standard.stringArray(forKey: "extensionHistory." + ref.id) ?? []
+    }
+
+    func remember(_ input: String, for ref: ActionRef) {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let list = [text] + history(for: ref).filter { $0 != text }
+        UserDefaults.standard.set(Array(list.prefix(20)), forKey: "extensionHistory." + ref.id)
+        objectWillChange.send()
+    }
+
+    func clearHistory(for ref: ActionRef) {
+        UserDefaults.standard.removeObject(forKey: "extensionHistory." + ref.id)
+        objectWillChange.send()
+    }
+
     /// 확장의 일에 넘길 맥락: 고른 대화(프로젝트 폴더·최근 말·바꾼 파일), 첨부, 답 (아일랜드·휴대폰이 함께 씀)
     static func context(session: AgentSession?, files: [String] = [], answers: [ActionContext.Answer] = [], skip: Bool = false) -> ActionContext {
         ActionContext(
@@ -306,7 +345,9 @@ final class ExtensionStore: ObservableObject {
             changedFiles: (session?.changes.prefix(30) ?? []).map { Formatters.relativePath($0.path, in: session?.cwd ?? "") },
             files: files,
             answers: answers,
-            skipQuestions: skip
+            skipQuestions: skip,
+            // Codex 기록은 형식이 달라 넘기지 않습니다 (확장은 최근 말로 대신함)
+            transcript: session?.agent == nil ? session?.transcriptPath : nil
         )
     }
 
@@ -329,13 +370,17 @@ final class ExtensionStore: ObservableObject {
     }
 
     /// 입력을 stdin으로 주고 stdout을 결과로 받습니다. 실패하면 stderr 끝부분을 돌려줍니다 (확장 기록에도 남음).
-    func perform(_ ref: ActionRef, input: String, choice: String?, context: ActionContext) async -> (text: String, failed: Bool) {
+    func perform(_ ref: ActionRef, input: String, choice: String?, extra: [String: String] = [:], context: ActionContext) async -> (text: String, failed: Bool) {
         guard let file = ref.item.manifest.file(ref.action.run, in: ref.item.folder) else {
             return (String(localized: "Can't find the file to run"), true)
         }
         var environment = Self.environment(for: ref.item)
         environment["KONGI_ACTION"] = ref.action.id
         environment["KONGI_CHOICE"] = choice ?? ""
+        // 선택지 줄을 더 둔 확장: 줄마다 $KONGI_CHOICE_<ID> (확장이 정한 보기 중 하나만)
+        for group in ref.action.choiceGroups ?? [] {
+            if let value = extra[group.id], group.choices.contains(where: { $0.id == value }) { environment[group.variable] = value }
+        }
         // 프로젝트·대화·첨부·답은 JSON 파일로 (나만 읽을 수 있게, 끝나면 지움)
         let contextFile = FileManager.default.temporaryDirectory.appendingPathComponent("kongi-action-\(UUID().uuidString).json")
         if let data = try? JSONEncoder().encode(context) {
@@ -642,7 +687,7 @@ struct ExtensionsPane: View {
                 KDivider()
                 HStack(spacing: 8) {
                     TextField("owner/repo", text: $address)
-                        .textFieldStyle(.roundedBorder)
+                        .kongiField()
                         .onSubmit { Task { await store.install(address) } }
                     KButton(title: String(localized: "Install from GitHub"), symbol: "arrow.down.circle", style: .primary) {
                         Task { await store.install(address) }
@@ -716,12 +761,10 @@ private struct InstalledRow: View {
             }
             Button { NSWorkspace.shared.open(item.folder.appendingPathComponent("extension.log")) } label: { Image(systemName: "doc.text") }
                 .buttonStyle(KHoverStyle()).help(Text("Open the log"))
-            Button { store.restart(item) } label: { Image(systemName: "arrow.clockwise") }
-                .buttonStyle(KHoverStyle()).help(Text("Restart"))
-            Button { store.remove(item) } label: { Image(systemName: "trash") }
-                .buttonStyle(KHoverStyle()).help(Text("Remove"))
+            KIconButton(symbol: "arrow.clockwise", help: String(localized: "Restart")) { store.restart(item) }
+            KIconButton(symbol: "trash", help: String(localized: "Remove"), destructive: true) { store.remove(item) }
             Toggle("", isOn: Binding(get: { store.isEnabled(item) }, set: { store.setEnabled(item, $0) }))
-                .toggleStyle(.switch).labelsHidden().controlSize(.small).tint(KongiTheme.accent)
+                .toggleStyle(KSwitchStyle()).labelsHidden()
         }
     }
 }

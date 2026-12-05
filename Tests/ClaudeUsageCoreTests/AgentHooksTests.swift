@@ -232,10 +232,23 @@ private func json(_ text: String) throws -> JSONValue {
         #expect(waiter["command"] as? String == command + " --wait")
         #expect(waiter["asyncRewake"] as? Bool == true)
         #expect(waiter["timeout"] as? Int == 8 * 24 * 3600)
+        // 막 연 대화도 깨울 수 있게 SessionStart에도 기다리는 훅이 붙습니다.
+        #expect(HookSettingsEditor.ourHandlers(hooks, event: "SessionStart").contains { $0["asyncRewake"] as? Bool == true })
         // Stop에는 기본 훅과 기다리는 훅이 하나씩, 다시 설치해도 늘지 않습니다.
         let again = HookSettingsEditor.install(into: settings, command: command)
         #expect(HookSettingsEditor.ourHandlers(try #require(again["hooks"] as? [String: Any]), event: "Stop").count == 2)
         #expect(HookSettingsEditor.uninstall(from: again)["hooks"] == nil)
+    }
+
+    @Test func codexStopWaitsForQueuedMessages() throws {
+        // Codex는 멈출 때만 말을 이어 넣을 수 있으므로 Codex의 Stop만 답을 기다립니다.
+        let codexStop = HookEvent(json: try JSONDecoder().decode(JSONValue.self, from: Data(#"{"hook_event_name":"Stop","session_id":"s","kongi_agent":"codex"}"#.utf8)))
+        let claudeStop = HookEvent(json: try JSONDecoder().decode(JSONValue.self, from: Data(#"{"hook_event_name":"Stop","session_id":"s"}"#.utf8)))
+        #expect(codexStop.needsReply)
+        #expect(!claudeStop.needsReply)
+        let reply = HookReplies.stopContinue("go on")
+        #expect(reply["decision"]?.stringValue == "block")
+        #expect(reply["reason"]?.stringValue == "go on")
     }
 
     @Test func olderConnectionNeedsUpdate() {

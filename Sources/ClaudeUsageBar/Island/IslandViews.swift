@@ -22,15 +22,7 @@ struct IslandRootView: View {
                 guard !model.expanded else { return }
                 // 소식을 누르면 그 소식이 가리키는 곳으로 (작업 완료 → 그 대화, 회의 → 참여 링크)
                 if case let .notice(notice)? = devices.event, let action = notice.action {
-                    switch action {
-                    case let .openURL(url): NSWorkspace.shared.open(url)
-                    case .openWindow: SettingsWindow.show()
-                    case .openAbout: SettingsWindow.show(.about)
-                    case .openExtensions: SettingsWindow.show(.extensions)
-                    case let .openSession(id):
-                        withAnimation(IslandModel.morph) { model.expanded = true }
-                        model.navigate(to: .session(id))
-                    }
+                    NoticeActions.perform(action, model: model)
                     return
                 }
                 // 눌러서 펼치기만 합니다 (고정하지 않음: 마우스가 나가면 평소처럼 접힘. 계속 열어 두려면 핀 단추)
@@ -482,6 +474,8 @@ private struct ExpandedIsland: View {
             }
             switch model.route {
             case .sessions:
+                // 알림이 떠 있을 때 펼치면 그 알림 전체를 맨 위에 (접힌 섬에서는 잘려 보일 수 있음)
+                CurrentNoticeCard(model: model)
                 // 여러 일이 돌면 전체 경과·전체 남은 시간을 한 줄로
                 WorkSummary()
                 // 일하는 대화가 있으면 지금 읽고 고치는 곳을 맨 위에 크게
@@ -536,6 +530,7 @@ private struct ExpandedIsland: View {
             }
             if model.route == .sessions {
                 IslandToolbox()
+                RecentNotices(model: model)
             }
             if showSystemStats {
                 SystemStatsRow()
@@ -1183,6 +1178,109 @@ enum WorkTiming {
     static func text(_ work: (elapsed: Double, remaining: Double?), overdue: Bool = false) -> String {
         let note = work.remaining.map(left) ?? (overdue ? String(localized: "longer than usual") : nil)
         return ([TaskBoard.duration(work.elapsed)] + [note].compactMap { $0 }).joined(separator: " · ")
+    }
+}
+
+/// 알림을 눌렀을 때 하는 일 (접힌 섬, 펼친 섬, 최근 알림이 함께 씀)
+@MainActor
+enum NoticeActions {
+    static func perform(_ action: DeviceEventsMonitor.Notice.Action, model: IslandModel) {
+        switch action {
+        case let .openURL(url): NSWorkspace.shared.open(url)
+        case .openWindow: SettingsWindow.show()
+        case .openAbout: SettingsWindow.show(.about)
+        case .openExtensions: SettingsWindow.show(.extensions)
+        case let .openSession(id):
+            withAnimation(IslandModel.morph) { model.expanded = true }
+            model.navigate(to: .session(id))
+        }
+    }
+}
+
+/// 알림 한 줄 (전체 글): 아이콘, 제목, 내용, 오른쪽 덧붙임, 시각
+private struct NoticeRow: View {
+    let notice: DeviceEventsMonitor.Notice
+    var date: Date?
+    var prominent = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: notice.symbol).foregroundStyle(notice.tint).font(.system(size: prominent ? 15 : 12, weight: .semibold))
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: notice.title).font(.system(size: prominent ? 12.5 : 11.5, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = notice.detail, !detail.isEmpty {
+                    Text(verbatim: detail).font(.system(size: prominent ? 11.5 : 11)).foregroundStyle(.white.opacity(0.65))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 2) {
+                if let trailing = notice.trailing { Text(verbatim: trailing).font(.system(size: 10.5)).monospacedDigit().foregroundStyle(.white.opacity(0.6)) }
+                if let date { Text(verbatim: Formatters.shortElapsed(since: date)).font(.system(size: 10)).foregroundStyle(.white.opacity(0.4)) }
+            }
+        }
+    }
+}
+
+/// 지금 떠 있는 알림 전체 (마우스를 올려 섬을 펼쳤을 때)
+private struct CurrentNoticeCard: View {
+    @ObservedObject var model: IslandModel
+    @EnvironmentObject private var devices: DeviceEventsMonitor
+
+    var body: some View {
+        if case let .notice(notice)? = devices.event {
+            NoticeRow(notice: notice, prominent: true)
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(notice.tint.opacity(0.12)))
+                .contentShape(Rectangle())
+                .onTapGesture { if let action = notice.action { NoticeActions.perform(action, model: model) } }
+                .transition(.opacity)
+        }
+    }
+}
+
+/// 펼친 섬 아래: 최근 알림 (지나간 것도 전체 글로, 누르면 이동)
+private struct RecentNotices: View {
+    @ObservedObject var model: IslandModel
+    @EnvironmentObject private var devices: DeviceEventsMonitor
+    @State private var open = false
+
+    var body: some View {
+        if !devices.recent.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Button {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { open.toggle() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(open ? 90 : 0))
+                            let count = devices.recent.count
+                            Text(String(localized: "Recent notices \(count)")).font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(.white.opacity(0.6))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    if open {
+                        IslandTextButton(title: String(localized: "Clear all"), symbol: "trash") { withAnimation { devices.clearRecent() } }
+                    }
+                }
+                if open {
+                    ForEach(devices.recent) { item in
+                        NoticeRow(notice: item.notice, date: item.date)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .islandHoverRow()
+                            .contentShape(Rectangle())
+                            .onTapGesture { if let action = item.notice.action { NoticeActions.perform(action, model: model) } }
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+            }
+        }
     }
 }
 

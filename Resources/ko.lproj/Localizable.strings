@@ -517,7 +517,6 @@
 /* Updates and Codex */
 "Important fixes" = "중요한 수정";
 "Show Codex usage" = "Codex 사용량 표시";
-"Adds your Codex 5-hour limit from the Codex extension." = "Codex 확장에서 받은 5시간 한도를 함께 보여 줍니다.";
 
 /* Feedback and extension updates */
 "Send feedback" = "피드백 보내기";
@@ -592,3 +591,45 @@
 /* Session summary */
 "Show all" = "전체 보기";
 "Show less" = "접기";
+
+/* Notices */
+"Recent notices %lld" = "최근 알림 %lld";
+
+/* Extension actions */
+"Recent" = "최근 입력";
+"Clear history" = "기록 지우기";
+
+/* Continue after limit */
+"Continue now" = "지금 이어서 하기";
+"Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing." = "사용 한도에 여유가 있어요. 채팅을 입력하지 않고 지금 바로 이 대화에 “중단된 부분부터 이어서 계속해 줘.”를 보내요.";
+"After a reset, continue" = "초기화 후 이어서 하기";
+"Once" = "1번";
+"Until the work is done" = "작업이 끝날 때까지";
+"When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes." = "이어서 한 대화가 또 한도에 닿으면, Claude가 작업을 끝낼 때까지 다음 초기화에 다시 이어서 하도록 예약해요.";
+"Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again." = "지금은 이 대화에 닿을 수 없어요. 대화를 한 번 닫았다 다시 열거나 아무 메시지나 보낸 뒤 다시 시도해 주세요.";
+"More" = "더 보기";
+"%@ is working — sends when it finishes" = "%@ 작업 중이에요 — 이번 작업이 끝나면 보내요";
+"Codex takes messages from here only while it's working. Type in Codex for now." = "Codex에는 작업 중일 때만 여기서 보낼 수 있어요. 지금은 Codex에서 직접 입력해 주세요.";
+"%@ wants to use %@." = "%1$@이(가) %2$@을(를) 사용하려고 해요.";
+"Shows what Codex is doing in the island, like Claude Code, with your Codex limits." = "Claude Code처럼 Codex가 하는 일을 아일랜드에 보여 주고, Codex 사용 한도도 함께 보여 줘요.";
+"Answer Codex approvals in the island" = "Codex 승인 요청도 아일랜드에서 받기";
+"Approve Kongi in Codex" = "Codex에서 Kongi를 승인해 주세요";
+"Codex is off" = "Codex 연결 꺼짐";
+"Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island." = "Codex는 Kongi를 한 번 승인해야 실행해요. 그 전에는 Codex 작업이 아일랜드에 보이지 않아요.";
+"Connected to Codex" = "Codex와 연결됨";
+"See how" = "방법 보기";
+"Shows your Codex limits next to Claude's." = "Claude 사용량 옆에 Codex 한도를 보여 줘요.";
+"Sign in" = "로그인";
+"Sign in to Codex" = "Codex에 로그인해 주세요";
+"Sign in with your ChatGPT account to see your Codex limits." = "Codex 한도를 보려면 ChatGPT 계정으로 로그인해 주세요.";
+"Turn off" = "끄기";
+"Turn on" = "켜기";
+"When off, Codex handles approvals itself and never waits for Kongi." = "끄면 Codex가 승인을 스스로 처리해서 Kongi를 기다리지 않아요.";
+
+"Long conversation (about %@ tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit." = "긴 대화입니다 (약 %@ 토큰). 한 시간 넘게 지나면 캐시가 사라져서, 이어 가면 대화 전체를 다시 읽느라 한도를 더 많이 씁니다.";
+"Compacting the conversation" = "대화 압축 중";
+"How Claude runs" = "Claude 실행 방식";
+"Hide the island over long app menus" = "메뉴가 긴 앱에서 섬 숨기기";
+"In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac." = "메뉴가 메뉴 막대 가운데까지 오는 앱에서는 마우스를 올릴 때까지 섬이 숨어요. 앱 메뉴가 어디서 끝나는지 보려면 손쉬운 사용 권한이 필요해요. 이 Mac 밖으로는 아무것도 나가지 않아요.";
+"Usage limit reached — sends right after it resets" = "사용량을 다 썼어요 — 초기화되면 바로 보내요";
+"Waiting for background tasks" = "백그라운드 작업 기다리는 중";

@@ -23,14 +23,9 @@ struct ConnectView: View {
 
             loginStatus
 
-            Button {
-                store.connect()
-            } label: {
-                Text("Connect").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(store.claudeCodeLoginFound != true)
+            KButton(title: String(localized: "Connect"), style: .primary) { store.connect() }
+                .disabled(store.claudeCodeLoginFound != true)
+                .opacity(store.claudeCodeLoginFound == true ? 1 : 0.45)
         }
         .frame(maxWidth: .infinity)
         .task { await store.checkClaudeCodeLogin() }
@@ -60,7 +55,8 @@ struct ConnectView: View {
                     Button(String(localized: "Check again")) {
                         Task { await store.checkClaudeCodeLogin() }
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(KongiTheme.accent)
                 }
                 .font(.caption)
             }

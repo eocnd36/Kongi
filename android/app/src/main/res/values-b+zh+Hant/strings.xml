@@ -6,7 +6,6 @@
     <string name="link_title">已連線至 %1$s</string>
     <string name="link_waiting">正在此 Wi-Fi 上尋找 %1$s…</string>
     <string name="allow_tool">允許 %1$s？</string>
-    <string name="needs_you">%1$s：需要你處理</string>
     <string name="question">Claude 有一個問題</string>
     <string name="allow">允許</string>
     <string name="deny">拒絕</string>
@@ -41,6 +40,8 @@
     <string name="sent_resumed">對話已經結束，因此會在背景繼續</string>
     <string name="continue_after_reset">限額重置後繼續</string>
     <string name="continue_scheduled">將在限額重置後繼續</string>
+    <string name="continue_now">立即繼續</string>
+    <string name="continue_sent">已傳送「從中斷的地方繼續。」</string>
     <string name="settings">設定</string>
     <string name="this_phone">此手機</string>
     <string name="connected_mac">已連線的 Mac</string>
@@ -100,4 +101,5 @@
     <string name="continue_answers">繼續</string>
     <string name="skip">略過</string>
     <string name="cancel">取消</string>
+    <string name="more_choices">更多</string>
 </resources>

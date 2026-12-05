@@ -162,6 +162,8 @@ public struct ExtensionManifest: Codable, Equatable, Sendable {
         public struct Choice: Codable, Equatable, Sendable {
             public var id: String
             public var title: LocalizedText
+            /// true면 처음엔 숨기고 "…"를 눌러야 보입니다 (자주 안 쓰는 선택지)
+            public var more: Bool? = nil
         }
 
         public var id: String
@@ -171,6 +173,19 @@ public struct ExtensionManifest: Codable, Equatable, Sendable {
         public var run: String
         public var choiceTitle: LocalizedText?
         public var choices: [Choice]?
+        /// 선택지 줄을 더 둘 때 (예: 만드는 모델 + 실행할 모델). 고른 값은 $KONGI_CHOICE_<ID>(대문자)로 넘어갑니다.
+        /// 예전 Kongi는 이 줄을 무시하므로, 확장은 값이 없을 때도 동작해야 합니다.
+        public var choiceGroups: [ChoiceGroup]?
+
+        public struct ChoiceGroup: Codable, Equatable, Sendable {
+            public var id: String
+            public var title: LocalizedText?
+            public var choices: [Choice]
+            /// 환경 변수 이름: 글자·숫자·_만, 대문자
+            public var variable: String {
+                "KONGI_CHOICE_" + String(id.uppercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "_" }.map(Character.init))
+            }
+        }
         /// 초 (기본 120, 최대 600)
         public var timeout: Double?
         /// 입력 칸 옆에 둘 것: "project" (프로젝트·대화 고르기), "files" (파일 첨부)
@@ -298,9 +313,13 @@ public struct ActionContext: Codable, Equatable, Sendable {
     public var answers: [Answer]
     /// 사용자가 "건너뛰기"를 눌렀음: 더 묻지 말고 바로 결과를
     public var skipQuestions: Bool
+    /// 고른 대화의 Claude Code 대화 기록 파일(JSONL). 확장이 최근 말보다 더 많이 읽고 싶을 때
+    public var transcript: String?
 
     public init(language: String, project: String? = nil, conversation: String? = nil, messages: [Message] = [],
-                changedFiles: [String] = [], files: [String] = [], answers: [Answer] = [], skipQuestions: Bool = false) {
+                changedFiles: [String] = [], files: [String] = [], answers: [Answer] = [], skipQuestions: Bool = false,
+                transcript: String? = nil) {
+        self.transcript = transcript
         self.language = language
         self.project = project
         self.conversation = conversation

@@ -197,8 +197,9 @@ object AppModel {
     }
 
     /** 확장의 일을 Mac에서 실행합니다 (오래 걸릴 수 있어 3분까지 기다림). */
-    suspend fun runAction(id: String, input: String, choice: String?, sessionId: String?, answers: List<Pair<String, String>>, skip: Boolean): ActionResult? {
-        val body = JSONObject().put("id", id).put("input", input).put("skip", skip)
+    suspend fun runAction(id: String, input: String, choice: String?, sessionId: String?, answers: List<Pair<String, String>>, skip: Boolean,
+                          extra: Map<String, String> = emptyMap()): ActionResult? {
+        val body = JSONObject().put("id", id).put("input", input).put("skip", skip).put("extra", JSONObject(extra))
         if (choice != null) body.put("choice", choice)
         if (sessionId != null) body.put("sessionId", sessionId)
         body.put("answers", org.json.JSONArray(answers.map { JSONObject().put("question", it.first).put("answer", it.second) }))
@@ -220,6 +221,14 @@ object AppModel {
                 true
             }
             is Reply.Failed -> { notice(reply.notice); false }
+        }
+    }
+
+    /** 한도로 끊긴 대화를 지금 바로 이어 가기 */
+    suspend fun continueNow(sessionId: String) {
+        when (val reply = call("POST", "/api/continue", JSONObject().put("sessionId", sessionId).put("now", true))) {
+            is Reply.Ok -> notice(Notice(R.string.continue_sent))
+            is Reply.Failed -> notice(reply.notice)
         }
     }
 

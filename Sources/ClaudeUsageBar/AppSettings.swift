@@ -34,10 +34,14 @@ enum AppSettings {
     static let islandAutoHide = "islandAutoHide"
     /// 권한 요청·질문을 아일랜드에서 받을지 (끄면 항상 터미널에서 묻습니다)
     static let approvalsInIsland = "approvalsInIsland"
+    /// Codex의 승인 요청도 아일랜드에서 받을지 (기본 꺼짐: Codex의 "나 대신 승인" 모드에서도 요청이 와서 작업을 멈추게 함)
+    static let codexApprovalsInIsland = "codexApprovalsInIsland"
     /// 아일랜드에서 답이 없으면 몇 초 뒤 터미널로 넘길지 (0 = 넘기지 않음)
     static let approvalFallbackSeconds = "approvalFallbackSeconds"
     /// 작업 완료·승인 필요 알림
     static let agentNotifications = "agentNotifications"
+    /// 초기화 후 이어서 하기: 꺼짐 = 1번만(기본), 켜짐 = 작업이 끝날 때까지 초기화마다 다시
+    static let continueUntilDone = "continueUntilDone"
 
     static let approvalFallbackOptions = [30, 60, 120, 300, 0]
     /// 아일랜드 모드: Claude Code 전용(콩이) 또는 아이폰 같은 다이나믹 아일랜드(음악 등, 캐릭터 없음)

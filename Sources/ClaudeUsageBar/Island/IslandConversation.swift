@@ -344,6 +344,8 @@ struct Composer: View {
     let session: AgentSession
     @EnvironmentObject private var agents: AgentStore
     @EnvironmentObject private var scheduler: PromptScheduler
+    /// 한도가 풀리면 '지금 이어서 하기'가 바로 나타나도록 사용량 변화도 지켜봅니다.
+    @EnvironmentObject private var usage: UsageStore
     @State private var feedback: AgentStore.SendResult?
 
     private var draft: Binding<String> {
@@ -405,8 +407,17 @@ struct Composer: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 Spacer(minLength: 0)
-                if session.state != .ended {
-                    ContinueAfterResetChip(session: session)
+                if session.agent == nil {
+                    // 끝난 대화도 뒤에서 이어 갈 수 있습니다 (Codex는 밖에서 다시 깨울 수 없어 뺍니다).
+                    // 한도로 끊겼고 이미 풀렸으면 바로 이어 가기, 아니면 초기화 뒤 이어 가기 예약
+                    // 초기화 시각이 지나는 순간에도 바뀌도록 30초마다 다시 봅니다.
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        if scheduler.canContinueNow(session) {
+                            ContinueNowChip(session: session)
+                        } else {
+                            ContinueAfterResetChip(session: session)
+                        }
+                    }
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: feedback)
@@ -418,6 +429,10 @@ struct Composer: View {
         }
         .onChange(of: agents.queued[session.id]?.count ?? 0) { count in
             if count == 0, feedback == .queued { feedback = .sent }
+        }
+        // 연결을 업데이트했으면 "업데이트하세요" 안내는 내립니다.
+        .onReceive(NotificationCenter.default.publisher(for: HookInstaller.changed)) { _ in
+            if feedback == .needsUpdate, HookInstaller.canContinue { feedback = nil }
         }
     }
 
@@ -433,7 +448,7 @@ struct Composer: View {
         guard canSend else { return }
         let result = agents.send(agents.drafts[session.id] ?? "", to: session.id)
         feedback = result
-        if result != .needsUpdate, result != .failed { agents.drafts[session.id] = nil }
+        if ![.needsUpdate, .failed, .agentIdle].contains(result) { agents.drafts[session.id] = nil }
         if result == .sent || result == .resumed {
             Task {
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
@@ -447,6 +462,7 @@ private struct FeedbackLine: View {
     let result: AgentStore.SendResult
     let sessionId: String
     @EnvironmentObject private var agents: AgentStore
+    @EnvironmentObject private var scheduler: PromptScheduler
 
     var body: some View {
         switch result {
@@ -456,11 +472,25 @@ private struct FeedbackLine: View {
                 .font(.system(size: 11, weight: .medium))
         case .queued:
             HStack(spacing: 6) {
-                Label("Claude is working — sends when it pauses", systemImage: "clock")
+                let agent = agents.session(sessionId).flatMap { $0.agent == nil ? nil : $0.agentName }
+                Label(agent.map { String(localized: "\($0) is working — sends when it finishes") }
+                      ?? String(localized: "Claude is working — sends when it pauses"),
+                      systemImage: "clock")
                     .foregroundStyle(.white.opacity(0.65))
                 Button(String(localized: "Cancel")) { agents.cancelQueued(for: sessionId) }
                     .buttonStyle(.plain)
                     .foregroundStyle(KongiTheme.accent)
+            }
+            .font(.system(size: 11))
+        case .scheduled:
+            HStack(spacing: 6) {
+                Label("Usage limit reached — sends right after it resets", systemImage: "clock.badge.checkmark")
+                    .foregroundStyle(.green)
+                if let pending = scheduler.pendingContinue(sessionId: sessionId) {
+                    Button(String(localized: "Cancel")) { scheduler.delete(pending.id) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(KongiTheme.accent)
+                }
             }
             .font(.system(size: 11))
         case .resumed:
@@ -476,12 +506,52 @@ private struct FeedbackLine: View {
                     .foregroundStyle(KongiTheme.accent)
             }
             .font(.system(size: 11))
+        case .agentIdle:
+            Label("Codex takes messages from here only while it's working. Type in Codex for now.", systemImage: "info.circle")
+                .foregroundStyle(.white.opacity(0.65))
+                .font(.system(size: 11))
         case .failed:
             Label("Couldn't send", systemImage: "xmark.circle.fill")
                 .foregroundStyle(.red)
                 .font(.system(size: 11))
         }
     }
+}
+
+/// 한도로 끊긴 대화를 지금 바로 이어 가기 ("이어서 계속해"를 대신 보냄)
+private struct ContinueNowChip: View {
+    let session: AgentSession
+    @EnvironmentObject private var scheduler: PromptScheduler
+
+    var body: some View {
+        Button {
+            scheduler.continueNow(session: session)
+        } label: {
+            Label(String(localized: "Continue now"), systemImage: "play.fill")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.black)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(KongiTheme.accent))
+        }
+        .buttonStyle(IslandPressStyle())
+        .help(Text("Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing.") + longConversationNote(tokens))
+        .task(id: session.id) { tokens = await contextTokens(session) }
+    }
+
+    @State private var tokens: Int?
+}
+
+/// 큰 대화를 한참 뒤에 이어 가면 캐시(구독은 약 1시간)가 이미 사라져 대화 전체를 다시 읽어 한도를 많이 씀 → 미리 알림
+private func longConversationNote(_ tokens: Int?) -> Text {
+    guard let tokens, tokens >= 150_000 else { return Text(verbatim: "") }
+    let size = "\(tokens / 1000)K"
+    return Text(verbatim: "\n\n") + Text("Long conversation (about \(size) tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit.")
+}
+
+private func contextTokens(_ session: AgentSession) async -> Int? {
+    guard let path = session.transcriptPath else { return nil }
+    return await Task.detached(priority: .utility) { TranscriptReader.contextTokens(URL(fileURLWithPath: path)) }.value
 }
 
 /// 한도 초기화 직후 이 대화에 "이어서 계속해"를 보내도록 예약 (예전의 시계 아이콘)
@@ -511,8 +581,30 @@ private struct ContinueAfterResetChip: View {
         .buttonStyle(IslandPressStyle())
         .help(Text(pending != nil
                    ? "Scheduled: right after your usage limit resets, Kongi sends “Continue where you left off.” to this conversation. Click to cancel."
-                   : "Right after your usage limit resets, send “Continue where you left off.” to this conversation."))
+                   : "Right after your usage limit resets, send “Continue where you left off.” to this conversation.") + longConversationNote(tokens))
+        .task(id: session.id) { tokens = await contextTokens(session) }
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: pending != nil)
+        .contextMenu { ContinueRepeatPicker() }
+    }
+
+    @State private var tokens: Int?
+}
+
+/// 초기화 후 이어서 하기를 몇 번 할지: 1번(기본) 또는 작업이 끝날 때까지
+struct ContinueRepeatPicker: View {
+    /// true면 설정 화면용 알약 묶음, 아니면 메뉴 안의 고르기 (오른쪽 클릭 메뉴)
+    var segmented = false
+    @AppStorage(AppSettings.continueUntilDone) private var untilDone = false
+
+    var body: some View {
+        if segmented {
+            KSegmented(selection: $untilDone, options: [(false, String(localized: "Once")), (true, String(localized: "Until the work is done"))])
+        } else {
+            Picker("After a reset, continue", selection: $untilDone) {
+                Text("Once").tag(false)
+                Text("Until the work is done").tag(true)
+            }
+        }
     }
 }
 

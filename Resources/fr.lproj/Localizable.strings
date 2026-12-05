@@ -517,7 +517,6 @@
 /* Updates and Codex */
 "Important fixes" = "Corrections importantes";
 "Show Codex usage" = "Afficher l’utilisation de Codex";
-"Adds your Codex 5-hour limit from the Codex extension." = "Ajoute votre limite Codex de 5 heures depuis l’extension Codex.";
 
 /* Feedback and extension updates */
 "Send feedback" = "Envoyer un avis";
@@ -592,3 +591,45 @@
 /* Session summary */
 "Show all" = "Tout afficher";
 "Show less" = "Réduire";
+
+/* Notices */
+"Recent notices %lld" = "Notifications récentes %lld";
+
+/* Extension actions */
+"Recent" = "Récents";
+"Clear history" = "Effacer l’historique";
+
+/* Continue after limit */
+"Continue now" = "Continuer maintenant";
+"Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing." = "Tes limites d’utilisation ont de la marge. Envoie maintenant « Reprends là où tu t’étais arrêté. » à cette conversation, sans rien taper.";
+"After a reset, continue" = "Après la réinitialisation, continuer";
+"Once" = "Une fois";
+"Until the work is done" = "Jusqu’à la fin du travail";
+"When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes." = "Si une conversation reprise atteint de nouveau la limite, Kongi programme une nouvelle reprise à la réinitialisation suivante, jusqu’à ce que Claude ait fini.";
+"Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again." = "Kongi ne peut pas joindre cette conversation pour l’instant. Fermez-la et rouvrez-la une fois (ou envoyez un message), puis réessayez.";
+"More" = "Plus";
+"%@ is working — sends when it finishes" = "%@ travaille — envoi quand il aura fini";
+"Codex takes messages from here only while it's working. Type in Codex for now." = "Codex ne reçoit les messages d’ici que pendant qu’il travaille. Pour l’instant, écrivez dans Codex.";
+"%@ wants to use %@." = "%1$@ veut utiliser %2$@.";
+"Shows what Codex is doing in the island, like Claude Code, with your Codex limits." = "Affiche dans l’île ce que fait Codex, comme pour Claude Code, avec vos limites Codex.";
+"Answer Codex approvals in the island" = "Répondre aussi aux approbations de Codex dans l’île";
+"Approve Kongi in Codex" = "Approuvez Kongi dans Codex";
+"Codex is off" = "Codex est désactivé";
+"Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island." = "Codex n’exécute Kongi qu’après une première approbation. D’ici là, le travail de Codex n’apparaît pas dans l’île.";
+"Connected to Codex" = "Connecté à Codex";
+"See how" = "Voir comment";
+"Shows your Codex limits next to Claude's." = "Affiche vos limites Codex à côté de celles de Claude.";
+"Sign in" = "Se connecter";
+"Sign in to Codex" = "Connectez-vous à Codex";
+"Sign in with your ChatGPT account to see your Codex limits." = "Connectez-vous avec votre compte ChatGPT pour voir vos limites Codex.";
+"Turn off" = "Désactiver";
+"Turn on" = "Activer";
+"When off, Codex handles approvals itself and never waits for Kongi." = "Désactivé, Codex gère lui-même les approbations et n’attend jamais Kongi.";
+
+"Long conversation (about %@ tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit." = "Longue conversation (environ %@ jetons) : après une heure ou plus, son cache a expiré, donc continuer relit tout et consomme davantage de votre limite.";
+"Compacting the conversation" = "Compactage de la conversation";
+"How Claude runs" = "Exécution de Claude";
+"Hide the island over long app menus" = "Masquer l'îlot dans les apps aux menus longs";
+"In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac." = "Dans les apps dont les menus atteignent le milieu de la barre des menus, l'îlot se masque jusqu'à ce que vous le survoliez. Kongi a besoin de l'accès Accessibilité pour savoir où finissent les menus. Rien ne quitte ce Mac.";
+"Usage limit reached — sends right after it resets" = "Limite d’utilisation atteinte — envoi juste après sa réinitialisation";
+"Waiting for background tasks" = "En attente des tâches en arrière-plan";

@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kongi · Codex</title>
+<style>
+  :root { --bg: #f6f6f4; --card: #fff; --text: #1d1d1f; --muted: #6e6e73; --accent: #d97757; --line: #e5e5e2; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1c1c1e; --card: #2c2c2e; --text: #f2f2f7; --muted: #a1a1a6; --line: #3a3a3c; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; }
+  main { max-width: 620px; margin: 0 auto; padding: 40px 20px; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  p.lead { color: var(--muted); margin: 0 0 28px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  ol { margin: 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  code { background: var(--line); border-radius: 5px; padding: 1px 6px; font: 13px ui-monospace, Menlo, monospace; }
+  .note { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<main id="page"></main>
+<script>
+// 언어는 ?lang=ko 처럼 받습니다 (Kongi 앱 언어). 없으면 영어.
+const T = {
+  en: { title: "Let Kongi see your Codex work",
+        lead: "Codex only runs hooks you've approved. Until you approve Kongi's hook once, Codex doesn't tell Kongi anything, so Codex work doesn't show up in the island (live progress, working state, approvals, messages).",
+        vsTitle: "Codex in VS Code", vs: ["Open the Codex panel in VS Code.", "Open Codex settings and go to <b>Hooks</b>.", "Find the hook marked as needing review: <code>claude-usage-hook</code> (Kongi).", "Approve (trust) it."],
+        cliTitle: "Codex in the terminal", cli: ["Start <code>codex</code>.", "Type <code>/hooks</code> and press Return.", "Approve (trust) the <code>claude-usage-hook</code> (Kongi) hook."],
+        after: "You only need to do this once. When it's done, the “Needs approval” item in Kongi's menu bar window goes away within a minute, and your next Codex task shows up in the island.",
+        why: "Why can't Kongi do this for you? The approval is Codex's protection against programs approving their own hooks, so it has to come from you." },
+  ko: { title: "Codex 작업을 Kongi에서 보려면",
+        lead: "Codex는 사용자가 승인한 훅만 실행합니다. Kongi 훅을 한 번 승인하기 전까지는 Codex가 Kongi에 아무것도 알려 주지 않아서, 아일랜드에 Codex 작업(실시간 진행, 작업 중 표시, 승인, 메시지)이 보이지 않습니다.",
+        vsTitle: "VS Code에서 Codex를 쓰는 경우", vs: ["VS Code에서 Codex 패널을 엽니다.", "Codex 설정을 열고 <b>Hooks</b>로 갑니다.", "검토가 필요하다고 표시된 훅 <code>claude-usage-hook</code>(Kongi)을 찾습니다.", "승인(신뢰)합니다."],
+        cliTitle: "터미널에서 Codex를 쓰는 경우", cli: ["<code>codex</code>를 실행합니다.", "<code>/hooks</code>를 입력하고 Return을 누릅니다.", "<code>claude-usage-hook</code>(Kongi) 훅을 승인(신뢰)합니다."],
+        after: "한 번만 하면 됩니다. 승인하면 1분 안에 Kongi 메뉴 막대 창의 “승인 필요” 항목이 사라지고, 다음 Codex 작업부터 아일랜드에 보입니다.",
+        why: "Kongi가 대신 승인하지 않는 이유: 이 승인은 프로그램이 자기 훅을 스스로 승인하지 못하게 막는 Codex의 보호 장치라서, 사용자가 직접 해야 합니다." },
+  ja: { title: "Codexの作業をKongiで見るには",
+        lead: "Codexは承認したフックだけを実行します。Kongiのフックを一度承認するまで、CodexはKongiに何も知らせないため、アイランドにCodexの作業（リアルタイムの進行、作業中の表示、承認、メッセージ）が表示されません。",
+        vsTitle: "VS CodeでCodexを使う場合", vs: ["VS CodeでCodexパネルを開きます。", "Codexの設定を開き、<b>Hooks</b>へ進みます。", "確認が必要と表示されたフック <code>claude-usage-hook</code>（Kongi）を探します。", "承認（信頼）します。"],
+        cliTitle: "ターミナルでCodexを使う場合", cli: ["<code>codex</code>を起動します。", "<code>/hooks</code>と入力してReturnを押します。", "<code>claude-usage-hook</code>（Kongi）フックを承認（信頼）します。"],
+        after: "一度だけで大丈夫です。承認すると1分以内にKongiのメニューバーウインドウの「承認が必要」が消え、次のCodexの作業からアイランドに表示されます。",
+        why: "Kongiが代わりに承認しない理由：この承認は、プログラムが自分のフックを勝手に承認できないようにするCodexの保護機能なので、ご自身で行う必要があります。" },
+  "zh-Hans": { title: "让 Kongi 显示你的 Codex 工作",
+        lead: "Codex 只运行你批准过的 hooks。在你批准一次 Kongi 的 hook 之前，Codex 不会通知 Kongi，所以灵动岛里看不到 Codex 的工作（实时进度、工作状态、审批、消息）。",
+        vsTitle: "在 VS Code 中使用 Codex", vs: ["在 VS Code 中打开 Codex 面板。", "打开 Codex 设置，进入 <b>Hooks</b>。", "找到标记为需要审核的 hook：<code>claude-usage-hook</code>（Kongi）。", "批准（信任）它。"],
+        cliTitle: "在终端中使用 Codex", cli: ["运行 <code>codex</code>。", "输入 <code>/hooks</code> 并按回车。", "批准（信任）<code>claude-usage-hook</code>（Kongi）hook。"],
+        after: "只需做一次。批准后，Kongi 菜单栏窗口中的“需要批准”会在一分钟内消失，之后的 Codex 任务会显示在灵动岛中。",
+        why: "为什么 Kongi 不能替你批准？这项批准是 Codex 防止程序自行批准自己 hooks 的保护措施，所以必须由你来操作。" },
+  "zh-Hant": { title: "讓 Kongi 顯示你的 Codex 工作",
+        lead: "Codex 只會執行你核准過的 hooks。在你核准一次 Kongi 的 hook 之前，Codex 不會通知 Kongi，所以動態島裡看不到 Codex 的工作（即時進度、工作狀態、核准、訊息）。",
+        vsTitle: "在 VS Code 中使用 Codex", vs: ["在 VS Code 中開啟 Codex 面板。", "開啟 Codex 設定，前往 <b>Hooks</b>。", "找到標示為需要審查的 hook：<code>claude-usage-hook</code>（Kongi）。", "核准（信任）它。"],
+        cliTitle: "在終端機中使用 Codex", cli: ["執行 <code>codex</code>。", "輸入 <code>/hooks</code> 並按 Return。", "核准（信任）<code>claude-usage-hook</code>（Kongi）hook。"],
+        after: "只需做一次。核准後，Kongi 選單列視窗中的「需要核准」會在一分鐘內消失，之後的 Codex 工作會顯示在動態島中。",
+        why: "為什麼 Kongi 不能替你核准？這項核准是 Codex 防止程式自行核准自己 hooks 的保護措施，所以必須由你來操作。" },
+  de: { title: "So zeigt Kongi deine Codex-Arbeit",
+        lead: "Codex führt nur Hooks aus, die du freigegeben hast. Bis du Kongis Hook einmal freigibst, meldet Codex Kongi nichts – Codex-Arbeit erscheint also nicht in der Insel (Live-Fortschritt, Arbeitsstatus, Freigaben, Nachrichten).",
+        vsTitle: "Codex in VS Code", vs: ["Öffne in VS Code das Codex-Panel.", "Öffne die Codex-Einstellungen und gehe zu <b>Hooks</b>.", "Suche den Hook, der eine Prüfung braucht: <code>claude-usage-hook</code> (Kongi).", "Gib ihn frei (vertrauen)."],
+        cliTitle: "Codex im Terminal", cli: ["Starte <code>codex</code>.", "Tippe <code>/hooks</code> und drücke Return.", "Gib den Hook <code>claude-usage-hook</code> (Kongi) frei (vertrauen)."],
+        after: "Das ist nur einmal nötig. Danach verschwindet „Freigabe nötig“ in Kongis Menüleistenfenster innerhalb einer Minute, und deine nächste Codex-Aufgabe erscheint in der Insel.",
+        why: "Warum macht Kongi das nicht selbst? Die Freigabe schützt in Codex davor, dass Programme ihre eigenen Hooks freigeben – deshalb musst du sie erteilen." },
+  es: { title: "Para ver tu trabajo de Codex en Kongi",
+        lead: "Codex solo ejecuta los hooks que apruebas. Hasta que apruebes una vez el hook de Kongi, Codex no le avisa nada a Kongi, así que el trabajo de Codex no aparece en la isla (progreso en vivo, estado, aprobaciones, mensajes).",
+        vsTitle: "Codex en VS Code", vs: ["Abre el panel de Codex en VS Code.", "Abre los ajustes de Codex y ve a <b>Hooks</b>.", "Busca el hook marcado como pendiente de revisión: <code>claude-usage-hook</code> (Kongi).", "Apruébalo (confía en él)."],
+        cliTitle: "Codex en la terminal", cli: ["Ejecuta <code>codex</code>.", "Escribe <code>/hooks</code> y pulsa Return.", "Aprueba (confía en) el hook <code>claude-usage-hook</code> (Kongi)."],
+        after: "Solo hace falta una vez. Después, “Requiere aprobación” desaparece de la ventana de la barra de menús de Kongi en un minuto y tu siguiente tarea de Codex aparece en la isla.",
+        why: "¿Por qué Kongi no lo hace por ti? La aprobación es la protección de Codex para que los programas no aprueben sus propios hooks, así que tiene que venir de ti." },
+  fr: { title: "Pour voir votre travail Codex dans Kongi",
+        lead: "Codex n’exécute que les hooks que vous avez approuvés. Tant que vous n’avez pas approuvé une fois le hook de Kongi, Codex ne prévient pas Kongi : le travail de Codex n’apparaît donc pas dans l’île (progression en direct, état, approbations, messages).",
+        vsTitle: "Codex dans VS Code", vs: ["Ouvrez le panneau Codex dans VS Code.", "Ouvrez les réglages de Codex et allez dans <b>Hooks</b>.", "Repérez le hook à vérifier : <code>claude-usage-hook</code> (Kongi).", "Approuvez-le (faites-lui confiance)."],
+        cliTitle: "Codex dans le terminal", cli: ["Lancez <code>codex</code>.", "Tapez <code>/hooks</code> puis Retour.", "Approuvez (faites confiance à) le hook <code>claude-usage-hook</code> (Kongi)."],
+        after: "Une seule fois suffit. Ensuite, « Approbation requise » disparaît de la fenêtre de la barre des menus de Kongi en une minute, et votre prochaine tâche Codex apparaît dans l’île.",
+        why: "Pourquoi Kongi ne le fait-il pas à votre place ? Cette approbation est la protection de Codex contre les programmes qui approuveraient leurs propres hooks : elle doit venir de vous." },
+  it: { title: "Per vedere il lavoro di Codex in Kongi",
+        lead: "Codex esegue solo gli hook che hai approvato. Finché non approvi una volta l’hook di Kongi, Codex non avvisa Kongi, quindi il lavoro di Codex non compare nell’isola (avanzamento dal vivo, stato, approvazioni, messaggi).",
+        vsTitle: "Codex in VS Code", vs: ["Apri il pannello Codex in VS Code.", "Apri le impostazioni di Codex e vai su <b>Hooks</b>.", "Trova l’hook da rivedere: <code>claude-usage-hook</code> (Kongi).", "Approvalo (consideralo attendibile)."],
+        cliTitle: "Codex nel terminale", cli: ["Avvia <code>codex</code>.", "Scrivi <code>/hooks</code> e premi Invio.", "Approva (considera attendibile) l’hook <code>claude-usage-hook</code> (Kongi)."],
+        after: "Basta farlo una volta. Dopo, “Serve approvazione” sparisce dalla finestra della barra dei menu di Kongi entro un minuto e il prossimo lavoro di Codex compare nell’isola.",
+        why: "Perché Kongi non lo fa al posto tuo? L’approvazione è la protezione di Codex contro i programmi che approvano i propri hook, quindi deve arrivare da te." },
+  "pt-BR": { title: "Para ver o trabalho do Codex no Kongi",
+        lead: "O Codex só executa hooks que você aprovou. Até você aprovar uma vez o hook do Kongi, o Codex não avisa nada ao Kongi, então o trabalho do Codex não aparece na ilha (progresso ao vivo, status, aprovações, mensagens).",
+        vsTitle: "Codex no VS Code", vs: ["Abra o painel do Codex no VS Code.", "Abra as configurações do Codex e vá em <b>Hooks</b>.", "Encontre o hook marcado para revisão: <code>claude-usage-hook</code> (Kongi).", "Aprove (confie) nele."],
+        cliTitle: "Codex no terminal", cli: ["Execute <code>codex</code>.", "Digite <code>/hooks</code> e pressione Return.", "Aprove (confie) o hook <code>claude-usage-hook</code> (Kongi)."],
+        after: "Só precisa fazer uma vez. Depois disso, “Precisa de aprovação” some da janela da barra de menus do Kongi em até um minuto, e sua próxima tarefa do Codex aparece na ilha.",
+        why: "Por que o Kongi não faz isso por você? A aprovação é a proteção do Codex contra programas que aprovam os próprios hooks, então precisa vir de você." },
+  ru: { title: "Чтобы видеть работу Codex в Kongi",
+        lead: "Codex запускает только одобренные вами хуки. Пока вы один раз не одобрите хук Kongi, Codex ничего не сообщает Kongi, и работа Codex не видна на острове (ход работы, статус, одобрения, сообщения).",
+        vsTitle: "Codex в VS Code", vs: ["Откройте панель Codex в VS Code.", "Откройте настройки Codex и перейдите в <b>Hooks</b>.", "Найдите хук, требующий проверки: <code>claude-usage-hook</code> (Kongi).", "Одобрите его (доверьте)."],
+        cliTitle: "Codex в терминале", cli: ["Запустите <code>codex</code>.", "Введите <code>/hooks</code> и нажмите Return.", "Одобрите (доверьте) хук <code>claude-usage-hook</code> (Kongi)."],
+        after: "Это нужно сделать один раз. После этого «Нужно одобрение» в окне строки меню Kongi пропадёт в течение минуты, а следующая задача Codex появится на острове.",
+        why: "Почему Kongi не сделает это сам? Одобрение — это защита Codex от программ, которые одобряют собственные хуки, поэтому оно должно исходить от вас." }
+};
+// 확장이 복사본에 <html data-lang="ko">로 앱 언어를 적어 둡니다 (file:// 주소의 ?lang=은 열 때 빠질 수 있음).
+const lang = new URLSearchParams(location.search).get("lang") || document.documentElement.dataset.lang || navigator.language || "en";
+const t = T[lang] || T[Object.keys(T).find(k => lang.startsWith(k.split("-")[0]))] || T.en;
+document.documentElement.lang = lang;
+document.title = t.title;
+const list = items => "<ol>" + items.map(i => `<li>${i}</li>`).join("") + "</ol>";
+document.getElementById("page").innerHTML =
+  `<h1>${t.title}</h1><p class="lead">${t.lead}</p>` +
+  `<section><h2>${t.vsTitle}</h2>${list(t.vs)}</section>` +
+  `<section><h2>${t.cliTitle}</h2>${list(t.cli)}</section>` +
+  `<p>${t.after}</p><p class="note">${t.why}</p>`;
+</script>
+</body>
+</html>

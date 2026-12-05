@@ -6,7 +6,6 @@
     <string name="link_title">%1$s에 연결됨</string>
     <string name="link_waiting">이 Wi-Fi에서 %1$s 찾는 중…</string>
     <string name="allow_tool">%1$s 허용할까요?</string>
-    <string name="needs_you">%1$s: 확인이 필요해요</string>
     <string name="question">Claude가 물어보고 있어요</string>
     <string name="allow">허용</string>
     <string name="deny">거부</string>
@@ -43,6 +42,8 @@
     <string name="sent_resumed">끝난 대화라 백그라운드에서 이어서 실행했어요</string>
     <string name="continue_after_reset">한도가 초기화되면 이어서 하기</string>
     <string name="continue_scheduled">한도가 초기화되면 이어서 해요</string>
+    <string name="continue_now">지금 이어서 하기</string>
+    <string name="continue_sent">“중단된 부분부터 이어서 계속해 줘.”를 보냈어요</string>
     <string name="settings">설정</string>
     <string name="this_phone">이 휴대폰</string>
     <string name="connected_mac">연결된 Mac</string>
@@ -102,4 +103,5 @@
     <string name="continue_answers">계속</string>
     <string name="skip">건너뛰기</string>
     <string name="cancel">취소</string>
+    <string name="more_choices">더 보기</string>
 </resources>

@@ -35,6 +35,40 @@ import Testing
 }
 
 @Suite struct TranscriptReaderTests {
+    @Test func contextTokensUsesLastAssistantUsage() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jsonl")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let lines = [
+            #"{"type":"assistant","message":{"usage":{"input_tokens":5,"cache_read_input_tokens":100,"cache_creation_input_tokens":10}}}"#,
+            #"{"type":"assistant","message":{"usage":{"input_tokens":2,"cache_read_input_tokens":153550,"cache_creation_input_tokens":823}}}"#,
+            #"{"type":"user","message":{"content":"the word usage appears here"}}"#,
+        ]
+        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        #expect(TranscriptReader.contextTokens(url) == 154_375)
+        #expect(TranscriptReader.contextTokens(url.appendingPathExtension("missing")) == nil)
+    }
+
+    @Test func countsBackgroundTasksUntilTheirNotificationOrStop() throws {
+        let url = try write([
+            #"{"type":"assistant","timestamp":"2026-11-27T01:00:00.000Z","message":{"content":[{"type":"tool_use","id":"toolu_A","name":"Bash","input":{"command":"sleep 99","run_in_background":true}}]}}"#,
+            #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_A","content":"Command running in background with ID: b1abc"}]}}"#,
+            #"{"type":"assistant","timestamp":"2026-11-27T01:00:01.000Z","message":{"content":[{"type":"tool_use","id":"toolu_B","name":"Agent","input":{"prompt":"x","run_in_background":true}}]}}"#,
+            #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_B","content":[{"type":"text","text":"Async agent launched. agentId: a9f00"}]}]}}"#,
+            #"{"type":"assistant","timestamp":"2026-11-27T01:00:02.000Z","message":{"content":[{"type":"tool_use","id":"toolu_C","name":"Bash","input":{"command":"make","run_in_background":true}}]}}"#,
+            #"{"type":"user","message":{"content":"<task-notification>\n<task-id>x</task-id>\n<tool-use-id>toolu_C</tool-use-id>\n<status>completed</status>"}}"#,
+        ])
+        defer { try? FileManager.default.removeItem(at: url) }
+        let since = Date(timeIntervalSince1970: 0)
+        #expect(TranscriptReader.pendingBackgroundTasks(url, since: since) == 2)
+        // 시작한 지 오래된 것(다시 켜기 전)은 세지 않음
+        #expect(TranscriptReader.pendingBackgroundTasks(url, since: .distantFuture) == 0)
+        // TaskStop으로 멈춘 에이전트는 끝난 것
+        let stopped = try String(contentsOf: url, encoding: .utf8)
+            + #"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_D","name":"TaskStop","input":{"task_id":"a9f00"}}]}}"# + "\n"
+        try stopped.write(to: url, atomically: true, encoding: .utf8)
+        #expect(TranscriptReader.pendingBackgroundTasks(url, since: since) == 1)
+    }
+
     func write(_ lines: [String]) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("transcript-\(UUID().uuidString).jsonl")
         try (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)

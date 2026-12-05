@@ -517,7 +517,6 @@
 /* Updates and Codex */
 "Important fixes" = "Важные исправления";
 "Show Codex usage" = "Показывать использование Codex";
-"Adds your Codex 5-hour limit from the Codex extension." = "Добавляет 5-часовой лимит Codex из расширения Codex.";
 
 /* Feedback and extension updates */
 "Send feedback" = "Отправить отзыв";
@@ -592,3 +591,45 @@
 /* Session summary */
 "Show all" = "Показать всё";
 "Show less" = "Свернуть";
+
+/* Notices */
+"Recent notices %lld" = "Недавние уведомления: %lld";
+
+/* Extension actions */
+"Recent" = "Недавние";
+"Clear history" = "Очистить историю";
+
+/* Continue after limit */
+"Continue now" = "Продолжить сейчас";
+"Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing." = "У лимитов использования есть запас. Отправить в этот разговор «Продолжи с того места, где остановился.» сейчас, без ввода текста.";
+"After a reset, continue" = "После сброса продолжать";
+"Once" = "Один раз";
+"Until the work is done" = "Пока работа не закончится";
+"When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes." = "Если продолженный разговор снова упрётся в лимит, Kongi запланирует продолжение после следующего сброса, пока Claude не закончит.";
+"Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again." = "Kongi сейчас не может достучаться до этого разговора. Закройте и снова откройте его (или отправьте любое сообщение), затем повторите попытку.";
+"More" = "Ещё";
+"%@ is working — sends when it finishes" = "%@ работает — отправлю, когда закончит";
+"Codex takes messages from here only while it's working. Type in Codex for now." = "Codex принимает сообщения отсюда, только пока работает. Сейчас напишите прямо в Codex.";
+"%@ wants to use %@." = "%1$@ хочет использовать %2$@.";
+"Shows what Codex is doing in the island, like Claude Code, with your Codex limits." = "Показывает на острове, что делает Codex, как для Claude Code, вместе с лимитами Codex.";
+"Answer Codex approvals in the island" = "Отвечать на одобрения Codex на острове";
+"Approve Kongi in Codex" = "Одобрите Kongi в Codex";
+"Codex is off" = "Codex выключен";
+"Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island." = "Codex запускает Kongi только после однократного одобрения. До этого работа Codex не видна на острове.";
+"Connected to Codex" = "Подключено к Codex";
+"See how" = "Как это сделать";
+"Shows your Codex limits next to Claude's." = "Показывает лимиты Codex рядом с лимитами Claude.";
+"Sign in" = "Войти";
+"Sign in to Codex" = "Войдите в Codex";
+"Sign in with your ChatGPT account to see your Codex limits." = "Войдите через аккаунт ChatGPT, чтобы видеть лимиты Codex.";
+"Turn off" = "Выключить";
+"Turn on" = "Включить";
+"When off, Codex handles approvals itself and never waits for Kongi." = "Если выключено, Codex сам обрабатывает одобрения и не ждёт Kongi.";
+
+"Long conversation (about %@ tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit." = "Длинный разговор (около %@ токенов): через час и больше кэш истекает, поэтому продолжение перечитывает его целиком и расходует больше лимита.";
+"Compacting the conversation" = "Сжатие разговора";
+"How Claude runs" = "Как запускается Claude";
+"Hide the island over long app menus" = "Скрывать остров в приложениях с длинными меню";
+"In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac." = "В приложениях, чьи меню доходят до середины строки меню, остров скрывается, пока вы не наведёте на него указатель. Kongi нужен универсальный доступ, чтобы видеть, где заканчиваются меню. Ничего не покидает этот Mac.";
+"Usage limit reached — sends right after it resets" = "Лимит исчерпан — отправится сразу после сброса";
+"Waiting for background tasks" = "Ждёт фоновые задачи";

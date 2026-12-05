@@ -92,7 +92,7 @@ import Testing
         var p = prompt(.weeklyReset)
         p.continueConversation = true
         p.permission = .standard
-        #expect(p.arguments == ["-p", "continue", "--permission-mode", "default", "--continue"])
+        #expect(p.arguments == ["-p", "continue", "--permission-mode", "default", "--max-turns", "200", "--continue"])
         let data = try JSONEncoder().encode([p])
         #expect(try JSONDecoder().decode([ScheduledPrompt].self, from: data) == [p])
     }
@@ -101,14 +101,14 @@ import Testing
         var p = prompt(.sessionReset)
         p.sessionId = "abc-123"
         p.continueConversation = true
-        #expect(p.arguments == ["-p", "continue", "--permission-mode", "acceptEdits", "--resume", "abc-123"])
+        #expect(p.arguments == ["-p", "continue", "--permission-mode", "acceptEdits", "--max-turns", "200", "--resume", "abc-123"])
     }
 
     @Test func passesModelAndEffort() throws {
         var p = prompt(.sessionReset)
         p.model = "opus"
         p.effort = "high"
-        #expect(p.arguments == ["-p", "continue", "--permission-mode", "acceptEdits", "--model", "opus", "--effort", "high"])
+        #expect(p.arguments == ["-p", "continue", "--permission-mode", "acceptEdits", "--max-turns", "200", "--model", "opus", "--effort", "high"])
         p.effort = "turbo"  // 모르는 값은 넘기지 않음
         #expect(!p.arguments.contains("--effort"))
         // 예전에 저장된 예약(필드 없음)도 그대로 읽힘

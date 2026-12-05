@@ -20,13 +20,15 @@ public enum HookSettingsEditor {
         EventSpec(name: "PostToolUseFailure", matchesTools: true, timeout: 10),
         EventSpec(name: "PermissionRequest", matchesTools: true, timeout: 3600),
         EventSpec(name: "Notification", matchesTools: false, timeout: 10),
+        EventSpec(name: "PreCompact", matchesTools: false, timeout: 10),
         EventSpec(name: "Stop", matchesTools: false, timeout: 10),
     ]
 
     /// 대화가 멈추면(끝남, 한도 등 오류) 뒤에서 기다렸다가 Kongi가 보내는 말로 같은 대화를 깨우는 도우미.
     /// Claude Code의 asyncRewake: 기다리는 동안 아무것도 막지 않고, 종료 코드 2로 끝나면 그 말이 대화에 전달됩니다.
     /// StopFailure를 모르는 예전 Claude Code에서도 나머지 훅은 그대로 동작합니다 (확인함).
-    public static let waitEvents = ["Stop", "StopFailure"]
+    /// SessionStart: 대화를 새로 열거나 다시 열었을 때도(아직 한 번도 안 멈춤) 깨울 수 있게 (대화 압축 때는 도우미가 바로 물러남).
+    public static let waitEvents = ["Stop", "StopFailure", "SessionStart"]
     public static let waitArgument = "--wait"
     /// 주간 초기화까지 기다릴 수 있게 8일
     public static let waitTimeout = 8 * 24 * 3600

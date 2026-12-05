@@ -517,7 +517,6 @@
 /* Updates and Codex */
 "Important fixes" = "重要な修正";
 "Show Codex usage" = "Codexの使用量を表示";
-"Adds your Codex 5-hour limit from the Codex extension." = "Codex拡張機能から取得した5時間の上限も表示します。";
 
 /* Feedback and extension updates */
 "Send feedback" = "フィードバックを送る";
@@ -592,3 +591,45 @@
 /* Session summary */
 "Show all" = "すべて表示";
 "Show less" = "閉じる";
+
+/* Notices */
+"Recent notices %lld" = "最近の通知 %lld";
+
+/* Extension actions */
+"Recent" = "最近の入力";
+"Clear history" = "履歴を消去";
+
+/* Continue after limit */
+"Continue now" = "今すぐ続ける";
+"Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing." = "使用量の上限に余裕があります。入力せずに今すぐこの会話へ「中断したところから続けてください。」を送ります。";
+"After a reset, continue" = "リセット後に続ける";
+"Once" = "1回";
+"Until the work is done" = "作業が終わるまで";
+"When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes." = "続けた会話がまた上限に達したら、Claude が作業を終えるまで次のリセットで再び続けるよう予約します。";
+"Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again." = "今はこの会話に届けられません。会話を一度閉じて開き直すか、何かメッセージを送ってから、もう一度お試しください。";
+"More" = "その他";
+"%@ is working — sends when it finishes" = "%@が作業中です — 終わったら送ります";
+"Codex takes messages from here only while it's working. Type in Codex for now." = "Codexにはここから作業中のときだけ送れます。今はCodexで直接入力してください。";
+"%@ wants to use %@." = "%1$@が%2$@を使おうとしています。";
+"Shows what Codex is doing in the island, like Claude Code, with your Codex limits." = "Claude Codeと同じように、Codexの作業をアイランドに表示し、Codexの使用上限も表示します。";
+"Answer Codex approvals in the island" = "Codexの承認もアイランドで受け取る";
+"Approve Kongi in Codex" = "CodexでKongiを承認してください";
+"Codex is off" = "Codexの接続はオフ";
+"Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island." = "CodexはKongiを一度承認するまで実行しません。それまでCodexの作業はアイランドに表示されません。";
+"Connected to Codex" = "Codexに接続済み";
+"See how" = "方法を見る";
+"Shows your Codex limits next to Claude's." = "Claudeの使用量の横にCodexの上限を表示します。";
+"Sign in" = "サインイン";
+"Sign in to Codex" = "Codexにサインインしてください";
+"Sign in with your ChatGPT account to see your Codex limits." = "Codexの上限を見るにはChatGPTアカウントでサインインしてください。";
+"Turn off" = "オフにする";
+"Turn on" = "オンにする";
+"When off, Codex handles approvals itself and never waits for Kongi." = "オフにすると、Codexが承認を自分で処理し、Kongiを待ちません。";
+
+"Long conversation (about %@ tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit." = "長い会話です（約 %@ トークン）。1時間以上たつとキャッシュが消えるため、続けると会話全体を読み直し、上限を多く使います。";
+"Compacting the conversation" = "会話を圧縮中";
+"How Claude runs" = "Claude の実行方法";
+"Hide the island over long app menus" = "メニューが長いアプリではアイランドを隠す";
+"In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac." = "メニューがメニューバーの中央まで届くアプリでは、ポインタを合わせるまでアイランドが隠れます。アプリのメニューの終わりを知るにはアクセシビリティの許可が必要です。この Mac の外には何も送られません。";
+"Usage limit reached — sends right after it resets" = "使用量の上限に達しました — リセット直後に送ります";
+"Waiting for background tasks" = "バックグラウンド作業を待っています";

@@ -517,7 +517,6 @@
 /* Updates and Codex */
 "Important fixes" = "Correzioni importanti";
 "Show Codex usage" = "Mostra utilizzo di Codex";
-"Adds your Codex 5-hour limit from the Codex extension." = "Aggiunge il limite di 5 ore di Codex dall’estensione Codex.";
 
 /* Feedback and extension updates */
 "Send feedback" = "Invia feedback";
@@ -592,3 +591,45 @@
 /* Session summary */
 "Show all" = "Mostra tutto";
 "Show less" = "Mostra meno";
+
+/* Notices */
+"Recent notices %lld" = "Avvisi recenti %lld";
+
+/* Extension actions */
+"Recent" = "Recenti";
+"Clear history" = "Cancella cronologia";
+
+/* Continue after limit */
+"Continue now" = "Continua ora";
+"Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing." = "I tuoi limiti di utilizzo hanno margine. Invia subito a questa conversazione “Riprendi da dove avevi lasciato.” senza digitare.";
+"After a reset, continue" = "Dopo il ripristino, continua";
+"Once" = "Una volta";
+"Until the work is done" = "Finché il lavoro è finito";
+"When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes." = "Se una conversazione ripresa raggiunge di nuovo il limite, Kongi programma un'altra ripresa al ripristino successivo, finché Claude non ha finito.";
+"Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again." = "Kongi non riesce a raggiungere questa conversazione ora. Chiudila e riaprila una volta (o invia un messaggio qualsiasi), poi riprova.";
+"More" = "Altro";
+"%@ is working — sends when it finishes" = "%@ sta lavorando — invio quando finisce";
+"Codex takes messages from here only while it's working. Type in Codex for now." = "Codex riceve messaggi da qui solo mentre lavora. Per ora scrivi direttamente in Codex.";
+"%@ wants to use %@." = "%1$@ vuole usare %2$@.";
+"Shows what Codex is doing in the island, like Claude Code, with your Codex limits." = "Mostra nell’isola cosa fa Codex, come per Claude Code, insieme ai tuoi limiti di Codex.";
+"Answer Codex approvals in the island" = "Rispondi anche alle approvazioni di Codex nell’isola";
+"Approve Kongi in Codex" = "Approva Kongi in Codex";
+"Codex is off" = "Codex è disattivato";
+"Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island." = "Codex esegue Kongi solo dopo che lo approvi una volta. Fino ad allora il lavoro di Codex non compare nell’isola.";
+"Connected to Codex" = "Connesso a Codex";
+"See how" = "Vedi come";
+"Shows your Codex limits next to Claude's." = "Mostra i limiti di Codex accanto a quelli di Claude.";
+"Sign in" = "Accedi";
+"Sign in to Codex" = "Accedi a Codex";
+"Sign in with your ChatGPT account to see your Codex limits." = "Accedi con il tuo account ChatGPT per vedere i limiti di Codex.";
+"Turn off" = "Disattiva";
+"Turn on" = "Attiva";
+"When off, Codex handles approvals itself and never waits for Kongi." = "Se disattivato, Codex gestisce da solo le approvazioni e non aspetta mai Kongi.";
+
+"Long conversation (about %@ tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit." = "Conversazione lunga (circa %@ token): dopo un'ora o più la cache è scaduta, quindi continuare la rilegge tutta e consuma più del tuo limite.";
+"Compacting the conversation" = "Compattazione della conversazione";
+"How Claude runs" = "Come viene eseguito Claude";
+"Hide the island over long app menus" = "Nascondi l'isola nelle app con menu lunghi";
+"In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac." = "Nelle app i cui menu arrivano al centro della barra dei menu, l'isola si nasconde finché non ci passi sopra. Kongi ha bisogno dell'accesso Accessibilità per sapere dove finiscono i menu. Nulla lascia questo Mac.";
+"Usage limit reached — sends right after it resets" = "Limite di utilizzo raggiunto: viene inviato subito dopo il ripristino";
+"Waiting for background tasks" = "In attesa delle attività in background";

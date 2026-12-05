@@ -8,12 +8,12 @@ import SwiftUI
 enum SettingsWindow {
     enum Pane: String, CaseIterable, Identifiable {
         case home, sessions, schedules
-        case general, notifications, island, claudeCode, tools, extensions, phone, about
+        case general, notifications, island, claudeCode, codex, tools, extensions, phone, about
 
         var id: String { rawValue }
 
         static let app: [Pane] = [.home, .sessions, .schedules]
-        static let settings: [Pane] = [.general, .notifications, .island, .claudeCode, .tools, .extensions, .phone, .about]
+        static let settings: [Pane] = [.general, .notifications, .island, .claudeCode, .codex, .tools, .extensions, .phone, .about]
 
         var title: String {
             switch self {
@@ -24,6 +24,7 @@ enum SettingsWindow {
             case .notifications: return String(localized: "Notifications")
             case .island: return String(localized: "Island")
             case .claudeCode: return "Claude Code"
+            case .codex: return "Codex"
             case .tools: return String(localized: "Tools")
             case .extensions: return String(localized: "Extensions")
             case .phone: return String(localized: "Phone")
@@ -40,6 +41,7 @@ enum SettingsWindow {
             case .notifications: return "bell"
             case .island: return "capsule"
             case .claudeCode: return "terminal"
+            case .codex: return "chevron.left.forwardslash.chevron.right"
             case .tools: return "wand.and.stars"
             case .extensions: return "puzzlepiece.extension"
             case .phone: return "iphone"
@@ -134,11 +136,12 @@ private struct KongiWindowRoot: View {
             switch router.pane {
             case .home: HomePage(router: router)
             case .sessions: SessionsPage(router: router)
-            case .schedules: ScheduleListView().padding(.top, 8)
+            case .schedules: ScheduleListView()
             case .general: GeneralPane()
             case .notifications: NotificationsPane()
             case .island: IslandPane()
             case .claudeCode: ClaudeCodePane()
+            case .codex: CodexPane(store: AppServices.shared.extensions)
             case .tools: ToolsPane()
             case .extensions: ExtensionsPane(store: AppServices.shared.extensions)
             case .phone: PhonePane(mobile: AppServices.shared.mobile)
@@ -157,6 +160,8 @@ private struct KongiWindowRoot: View {
 private struct Sidebar: View {
     @ObservedObject var router: SettingsWindow.Router
     @EnvironmentObject private var agents: AgentStore
+    /// Codex 탭은 Codex 확장을 설치했을 때만 보입니다.
+    @ObservedObject private var extensions = AppServices.shared.extensions
     @AppStorage("kongiSidebarCollapsed") private var collapsed = false
     @Namespace private var selection
 
@@ -176,7 +181,7 @@ private struct Sidebar: View {
                         .padding(.bottom, 6)
                 }
             }
-            ForEach(SettingsWindow.Pane.settings) { pane in
+            ForEach(SettingsWindow.Pane.settings.filter { $0 != .codex || extensions.codex != nil }) { pane in
                 item(pane, badge: nil)
             }
             Spacer(minLength: 12)
@@ -338,10 +343,13 @@ private struct ConnectionStatus: View {
         }
         .buttonStyle(IslandPressStyle())
         .help(Text(verbatim: label))
-        .onAppear {
-            installed = HookInstaller.isInstalled
-            canContinue = HookInstaller.canContinue
-        }
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: HookInstaller.changed)) { _ in refresh() }
+    }
+
+    private func refresh() {
+        installed = HookInstaller.isInstalled
+        canContinue = HookInstaller.canContinue
     }
 }
 

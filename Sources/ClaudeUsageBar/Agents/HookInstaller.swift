@@ -49,6 +49,9 @@ enum HookInstaller {
         return status
     }
 
+    /// 연결을 설치·업데이트·해제했을 때 (연결 상태를 보여 주는 곳이 모두 다시 읽도록)
+    static let changed = Notification.Name("KongiHookConnectionChanged")
+
     /// 멈춘 대화를 이어서 깨우는 도우미까지 연결돼 있는지. 예전 버전으로 연결했으면 "업데이트"가 필요합니다.
     static var canContinue: Bool { cachedStatus().canContinue }
 
@@ -71,6 +74,7 @@ enum HookInstaller {
         }
         let updated = HookSettingsEditor.install(into: settings, command: command)
         try HookSettingsEditor.serialize(updated).write(to: settingsURL, options: .atomic)
+        NotificationCenter.default.post(name: changed, object: nil)
         return backup
     }
 
@@ -82,6 +86,7 @@ enum HookInstaller {
             try HookSettingsEditor.serialize(HookSettingsEditor.uninstall(from: settings)).write(to: settingsURL, options: .atomic)
         }
         try? FileManager.default.removeItem(at: HookPaths.installedHelper)
+        NotificationCenter.default.post(name: changed, object: nil)
     }
 
     /// 앱을 업데이트하면 설치된 도우미도 새 버전으로 바꿔 둡니다.

@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.eocnd36.kongi.ActionInfo
@@ -102,6 +104,7 @@ private fun ActionPanel(action: ActionInfo) {
     val context = LocalContext.current
     var input by remember(action.id) { mutableStateOf("") }
     var choice by remember(action.id) { mutableStateOf(action.choices.firstOrNull()?.first) }
+    var extra by remember(action.id) { mutableStateOf(action.groups.associate { it.id to (it.choices.firstOrNull()?.first ?: "") }) }
     // 프로젝트: 진행 중인 대화부터
     val sessions = AppModel.state?.sessions.orEmpty().filter { !it.ended }
     var sessionId by remember(action.id) { mutableStateOf(sessions.firstOrNull { it.busy }?.id ?: sessions.firstOrNull()?.id) }
@@ -114,7 +117,7 @@ private fun ActionPanel(action: ActionInfo) {
         if (fresh) answered = emptyList()
         running = true
         scope.launch {
-            val output = AppModel.runAction(action.id, input, choice, if (action.wantsProject) sessionId else null, answered, skip)
+            val output = AppModel.runAction(action.id, input, choice, if (action.wantsProject) sessionId else null, answered, skip, extra)
             running = false
             result = output
             answers.clear()
@@ -135,6 +138,22 @@ private fun ActionPanel(action: ActionInfo) {
                         // 입력이 필요 없는 일은 고르면 바로 실행 (예: 저장공간 → 정리하기)
                         if (!action.takesInput && !running) run(fresh = true)
                     }, label = { Text(title) })
+                }
+            }
+        }
+        action.groups.forEach { group ->
+            if (group.title.isNotEmpty()) Text(group.title, style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 숨긴 선택지는 "…"를 누르거나 그중 하나를 골라 둔 경우에만 보입니다.
+                var showMore by remember(action.id, group.id) { mutableStateOf(false) }
+                val expanded = showMore || group.more.any { it.first == extra[group.id] }
+                (group.choices + if (expanded) group.more else emptyList()).forEach { (id, title) ->
+                    FilterChip(selected = extra[group.id] == id, onClick = { extra = extra + (group.id to id) }, label = { Text(title) })
+                }
+                if (!expanded && group.more.isNotEmpty()) {
+                    val more = stringResource(R.string.more_choices)
+                    FilterChip(selected = false, onClick = { showMore = true }, label = { Text("…") },
+                        modifier = Modifier.semantics { contentDescription = more })
                 }
             }
         }

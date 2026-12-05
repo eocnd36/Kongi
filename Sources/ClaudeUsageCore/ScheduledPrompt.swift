@@ -85,9 +85,13 @@ public struct ScheduledPrompt: Codable, Identifiable, Equatable, Sendable {
         return name.isEmpty ? projectPath : name
     }
 
+    public static let maxTurns = 200
+
     /// `claude`에 넘길 인자
     public var arguments: [String] {
-        var args = ["-p", prompt, "--permission-mode", permission.rawValue]
+        // 사람이 없는 실행이라 횟수 상한을 둡니다 (공식 권장). 넘으면 claude가 오류로 끝나 실패로 기록됩니다.
+        // shortcut: 고정 200턴, 예약마다 바꾸고 싶다는 요청이 오면 설정으로.
+        var args = ["-p", prompt, "--permission-mode", permission.rawValue, "--max-turns", String(Self.maxTurns)]
         // shortcut: 열린 터미널에 직접 입력하는 예약(PromptScheduler)에는 모델·effort가 적용되지 않습니다.
         if let model, !model.isEmpty { args += ["--model", model] }
         if let effort, Self.effortLevels.contains(effort) { args += ["--effort", effort] }

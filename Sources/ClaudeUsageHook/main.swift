@@ -50,34 +50,6 @@ if case .object(var fields) = json {
 }
 let event = HookEvent(json: json)
 
-if CommandLine.arguments.dropFirst().contains(HookSettingsEditor.waitArgument) {
-    waitForContinue()
-}
-
-var context = event.wantsTerminalContext ? TerminalProbe.current() : HookContext()
-// 파일 내용은 도우미가 읽어 보냅니다 (Claude Code의 파일 접근 권한으로). 앱은 사용자 파일을 직접 열지 않습니다.
-if event.name == "PreToolUse", let path = ToolActivity.editedFilePath(toolName: event.toolName, input: event.toolInput)
-    ?? (event.toolName == "Read" ? event.toolInput?["file_path"]?.stringValue : nil) {
-    context.originalFile = OriginalFile.read(path)
-}
-if event.name == "PostToolUse", let path = ToolActivity.editedFilePath(toolName: event.toolName, input: event.toolInput) {
-    context.currentFile = OriginalFile.read(path)
-}
-
-guard let fd = UnixSocket.connect(path: HookPaths.socketPath) else { exit(0) }
-defer { close(fd) }
-
-let envelope = HookEnvelope(event: json, context: context, expectsReply: event.needsReply)
-guard let data = try? JSONEncoder().encode(envelope), UnixSocket.writeLine(fd, data) else { exit(0) }
-
-if envelope.expectsReply,
-   let line = UnixSocket.readLine(fd),
-   let reply = try? JSONDecoder().decode(HookReply.self, from: line),
-   let output = reply.output {
-    FileHandle.standardOutput.write(output.encodedData())
-}
-exit(0)
-
 /// 대화 하나에 기다리는 도우미는 하나만 남깁니다. 새 도우미가 이 파일에 자기 pid를 쓰면 예전 것은 물러납니다
 /// (앱이 켜져 있으면 앱이 직접 정리하고, 꺼져 있는 동안 재시도하던 것은 이 파일을 보고 끝납니다).
 func waitForContinue() -> Never {
@@ -128,3 +100,35 @@ func waitForContinue() -> Never {
     }
     leave(0)
 }
+
+if CommandLine.arguments.dropFirst().contains(HookSettingsEditor.waitArgument) {
+    // 대화 압축(compact)은 작업 도중에 일어나므로 기다리지 않습니다 (일하는 중에 깨우면 안 됨).
+    if event.name == "SessionStart", event.raw["source"]?.stringValue == "compact" { exit(0) }
+    // Codex(Claude Code 훅을 가져와 돌리는 경우)는 기다렸다 깨우기를 지원하지 않아, 기다리면 보낼 말이 사라집니다.
+    if json["kongi_agent"]?.stringValue == "codex" { exit(0) }
+    waitForContinue()
+}
+
+var context = event.wantsTerminalContext ? TerminalProbe.current() : HookContext()
+// 파일 내용은 도우미가 읽어 보냅니다 (Claude Code의 파일 접근 권한으로). 앱은 사용자 파일을 직접 열지 않습니다.
+if event.name == "PreToolUse", let path = ToolActivity.editedFilePath(toolName: event.toolName, input: event.toolInput)
+    ?? (event.toolName == "Read" ? event.toolInput?["file_path"]?.stringValue : nil) {
+    context.originalFile = OriginalFile.read(path)
+}
+if event.name == "PostToolUse", let path = ToolActivity.editedFilePath(toolName: event.toolName, input: event.toolInput) {
+    context.currentFile = OriginalFile.read(path)
+}
+
+guard let fd = UnixSocket.connect(path: HookPaths.socketPath) else { exit(0) }
+defer { close(fd) }
+
+let envelope = HookEnvelope(event: json, context: context, expectsReply: event.needsReply)
+guard let data = try? JSONEncoder().encode(envelope), UnixSocket.writeLine(fd, data) else { exit(0) }
+
+if envelope.expectsReply,
+   let line = UnixSocket.readLine(fd),
+   let reply = try? JSONDecoder().decode(HookReply.self, from: line),
+   let output = reply.output {
+    FileHandle.standardOutput.write(output.encodedData())
+}
+exit(0)

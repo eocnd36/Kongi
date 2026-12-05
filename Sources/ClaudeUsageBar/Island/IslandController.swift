@@ -170,6 +170,8 @@ final class IslandModel: ObservableObject {
         guard autoPinned else { return }
         autoPinned = false
         pinned = false
+        // 마우스가 이미 밖에 있으면 다시 들어왔다 나가기를 기다리지 않고 접습니다.
+        if expanded, !mouseInside() { hover(false, keepOpen: false) }
     }
     @Published var route: Route = .sessions
     @Published var style: IslandStyle = .default
@@ -241,8 +243,7 @@ final class IslandModel: ObservableObject {
             enlarged = false
             autoPinned = false
         }
-        // 확장 화면에 붙여 둔 첨부는 섬을 닫으면 비웁니다 (어디에도 저장하지 않음).
-        actionFiles = [:]
+        // 확장 화면에 붙여 둔 첨부는 섬이 접혀도 쓰던 것과 함께 잠시 남깁니다 (10분 지나면 화면이 비움, 저장은 안 함).
         // 접히는 동안 화면이 바뀌어 보이지 않게, 다 접힌 뒤 목록으로 돌려 둡니다.
         routeResetTask?.cancel()
         routeResetTask = Task { [weak self] in
@@ -306,6 +307,10 @@ final class IslandController {
     private var coveredByFullScreen = false
     /// 전체 화면에서 마우스를 맨 위로 올려 메뉴 막대가 내려올 때 섬도 함께 보이는 중
     private var revealedOverFullScreen = false
+    /// 노치가 없는 화면에서 앞에 있는 앱의 메뉴가 섬 자리까지 와서(예: Premiere의 도움말) 숨어 있음.
+    /// 전체 화면처럼 숨겼다가 섬 자리에 마우스를 올리거나 확인할 일이 생기면 보입니다.
+    /// 메뉴 위치는 손쉬운 사용 권한이 있어야 읽혀서, 권한이 없으면 늘 보입니다.
+    private var hiddenOnPlainScreen = false
     private var revealTask: Task<Void, Never>?
     private var fullScreenTask: Task<Void, Never>?
     private var pendingWindowSize: CGSize?
@@ -361,6 +366,17 @@ final class IslandController {
                 }
             }
             .store(in: &cancellables)
+        // 입력 칸이 잡아 둔 고정은 다른 앱을 누르면 풉니다. 섬은 포커스를 뺏지 않는 창이라 입력 칸의 포커스가
+        // 남아 있어 계속 커져 있었습니다. 확장 화면은 Finder에서 파일을 끌어오느라 밖을 누르므로 그대로 둡니다.
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let model = self?.model, model.autoPinned else { return }
+                switch model.route {
+                case .actions, .action: return
+                default: model.releaseAutoPin()
+                }
+            }
+        }
         applySettings()
         fullScreenTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -397,11 +413,13 @@ final class IslandController {
             seenDialogs = dialogs.all
         }
         let coveringApp = Self.appCoveringScreen(screen)
-        let covered = coveringApp != nil
+        hiddenOnPlainScreen = coveringApp == nil && model.style == .dynamicIsland && !IslandMetrics.current(for: screen).hasNotch
+            && menusReachIsland(on: screen)
+        let covered = coveringApp != nil || hiddenOnPlainScreen
         guard covered != coveredByFullScreen else { return }
         coveredByFullScreen = covered
         // 섬이 왜 숨었는지 나중에 알 수 있게 (log show --predicate 'subsystem == "io.github.claudeusagebar"')
-        Self.log.info("Island \(covered ? "hidden: full screen" : "shown again", privacy: .public) \(coveringApp ?? "", privacy: .public)")
+        Self.log.info("Island \(covered ? (self.hiddenOnPlainScreen ? "hidden: no notch" : "hidden: full screen") : "shown again", privacy: .public) \(coveringApp ?? "", privacy: .public)")
         if covered {
             panel?.orderOut(nil)
             watchTopEdge()
@@ -413,6 +431,19 @@ final class IslandController {
             layout()
         }
     }
+
+    /// 앞에 있는 앱의 메뉴 끝이 가운데 섬 자리(알림으로 넓어진 폭 기준)에 닿는지
+    private func menusReachIsland(on screen: NSScreen) -> Bool {
+        guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != getpid() else { return hiddenOnPlainScreen }
+        let right = AppMenus.rightEdge(pid: app.processIdentifier)
+        if right != lastMenusRight {
+            lastMenusRight = right
+            Self.log.info("App menus end at \(right.map { "\(Int($0))" } ?? "unknown", privacy: .public) (\(app.localizedName ?? "", privacy: .public), accessibility \(AXIsProcessTrusted() ? "on" : "off", privacy: .public))")
+        }
+        guard let right else { return false }
+        return right + 8 > screen.frame.midX - IslandMetrics.eventWidth / 2
+    }
+    private var lastMenusRight: CGFloat? = -1  // 처음 한 번은 기록되게
 
     /// 전체 화면인 동안만 마우스가 화면 맨 위에 닿는지 봅니다 (메뉴 막대가 내려오는 순간 섬도 함께).
     /// 위치만 읽어 권한이 필요 없고, 전체 화면이 아닐 때는 돌지 않습니다.
@@ -427,10 +458,20 @@ final class IslandController {
                 guard self.coveredByFullScreen, let screen = self.screen, let panel = self.panel else { continue }
                 let mouse = NSEvent.mouseLocation
                 let onScreen = mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX
+                // 노치 없는 화면: 메뉴 막대에서 섬 자리(가운데)에 올렸을 때만. 메뉴를 누르러 가는 길에는 나오지 않게.
+                let islandWidth = max(self.model.displaySize?.width ?? 200, 200)
+                let islandSpot = NSRect(x: screen.frame.midX - islandWidth / 2 - 10, y: screen.frame.maxY - self.model.metrics.topHeight - 2,
+                                        width: islandWidth + 20, height: self.model.metrics.topHeight + 2)
                 if !self.revealedOverFullScreen {
+                    // 확인할 일(권한 요청·질문)이 오면 바로 보여 줍니다.
+                    if self.hiddenOnPlainScreen, !self.agents.requests.isEmpty,
+                       UserDefaults.standard.bool(forKey: AppSettings.islandEnabled) {
+                        self.setRevealed(true)
+                        continue
+                    }
                     // 메뉴 막대처럼 맨 위에 잠깐 머물러야 나옵니다 (스치기만 하면 번쩍이지 않게).
-                    guard onScreen, mouse.y >= screen.frame.maxY - 2,
-                          UserDefaults.standard.bool(forKey: AppSettings.islandEnabled) else { atTopSince = nil; continue }
+                    let atSpot = self.hiddenOnPlainScreen ? islandSpot.contains(mouse) : (onScreen && mouse.y >= screen.frame.maxY - 2)
+                    guard atSpot, UserDefaults.standard.bool(forKey: AppSettings.islandEnabled) else { atTopSince = nil; continue }
                     if atTopSince == nil { atTopSince = Date(); continue }
                     guard Date().timeIntervalSince(atTopSince!) >= 0.2 else { continue }
                     atTopSince = nil
@@ -439,7 +480,9 @@ final class IslandController {
                     continue
                 }
                 // 메뉴 막대 줄, 섬, 그리고 그 사이(섬 위쪽 기둥)에 있으면 계속 보여 줍니다.
-                let inMenuBar = onScreen && mouse.y >= screen.frame.maxY - self.model.metrics.topHeight - 6
+                // (노치 없는 화면에서는 메뉴 막대 전체가 아니라 섬 자리만: 메뉴로 옮겨 가면 비켜 줌)
+                let inMenuBar = self.hiddenOnPlainScreen ? islandSpot.contains(mouse)
+                    : onScreen && mouse.y >= screen.frame.maxY - self.model.metrics.topHeight - 6
                 let column = NSRect(x: panel.frame.minX - 16, y: panel.frame.minY - 16,
                                     width: panel.frame.width + 32, height: screen.frame.maxY - panel.frame.minY + 16)
                 let keep = inMenuBar || column.contains(mouse) || self.model.pinned || !self.agents.requests.isEmpty
@@ -696,5 +739,29 @@ final class IslandController {
                            width: size.width, height: size.height)
         }
         if panel.frame != frame { panel.setFrame(frame, display: true) }
+    }
+}
+
+/// 다른 앱의 메뉴 막대 메뉴 (손쉬운 사용 권한이 있을 때만 읽힘)
+enum AppMenus {
+    /// 마지막 메뉴(보통 도움말)의 오른쪽 끝 x
+    static func rightEdge(pid: pid_t) -> CGFloat? {
+        guard AXIsProcessTrusted() else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        var menuBar: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &menuBar) == .success,
+              let menuBar, CFGetTypeID(menuBar) == AXUIElementGetTypeID() else { return nil }
+        var children: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(menuBar as! AXUIElement, kAXChildrenAttribute as CFString, &children) == .success,
+              let items = children as? [AXUIElement], let last = items.last else { return nil }
+        var position: CFTypeRef?, size: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(last, kAXPositionAttribute as CFString, &position) == .success,
+              AXUIElementCopyAttributeValue(last, kAXSizeAttribute as CFString, &size) == .success,
+              let position, let size, CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero, extent = CGSize.zero
+        AXValueGetValue(position as! AXValue, .cgPoint, &point)
+        AXValueGetValue(size as! AXValue, .cgSize, &extent)
+        // 손쉬운 사용 좌표의 x는 AppKit과 같음 (y만 위에서부터)
+        return point.x + extent.width
     }
 }

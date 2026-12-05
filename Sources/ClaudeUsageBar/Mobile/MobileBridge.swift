@@ -290,7 +290,12 @@ final class MobileBridge: ObservableObject {
             return sendPrompt(body)
         case ("POST", "continue"):
             guard let id = body["sessionId"] as? String, let session = agents.session(id) else { return (404, ["error": "not found"]) }
-            scheduler.scheduleContinue(session: session, trigger: .sessionReset)
+            if body["now"] as? Bool == true {
+                guard scheduler.canContinueNow(session) else { return (409, ["error": "still working, or a usage limit hasn't reset yet"]) }
+                scheduler.continueNow(session: session)
+            } else {
+                scheduler.scheduleContinue(session: session, trigger: .sessionReset)
+            }
             return (200, ["ok": true])
         case ("POST", "test"):
             notify(title: String(localized: "Test notification"), body: String(localized: "Notifications from Kongi are working."), force: true)
@@ -356,6 +361,7 @@ final class MobileBridge: ObservableObject {
                 "terminal": TerminalJumper.appName(for: session.context) ?? "",
                 "canType": TerminalJumper.canType(into: session.context),
                 "continueScheduled": scheduler.pendingContinue(sessionId: session.id) != nil,
+                "limitStopped": scheduler.canContinueNow(session),
                 // 지금 하는 일 (목록에서 실시간으로 보여 줌)
                 "step": session.activities.last(where: { $0.status == .running }).map { $0.activity.label } ?? "",
                 "stepKind": session.activities.last(where: { $0.status == .running })?.activity.kind.rawValue ?? "",
@@ -436,6 +442,10 @@ final class MobileBridge: ObservableObject {
                 "wantsProject": action.wantsProject,
                 "choiceTitle": action.choiceTitle?.text(language) ?? "",
                 "choices": (action.choices ?? []).map { ["id": $0.id, "title": $0.title.text(language)] },
+                "groups": (action.choiceGroups ?? []).map { group in
+                    ["id": group.id, "title": group.title?.text(language) ?? "",
+                     "choices": group.choices.map { ["id": $0.id, "title": $0.title.text(language), "more": $0.more == true] }] as [String: Any]
+                },
             ] as [String: Any]
         }
     }
@@ -455,7 +465,8 @@ final class MobileBridge: ObservableObject {
         let session = ref.action.wantsProject ? (body["sessionId"] as? String).flatMap { agents.session($0) } : nil
         let context = ExtensionStore.context(session: session, answers: answers, skip: skip)
         let input = String((body["input"] as? String ?? "").prefix(20000))
-        let output = await store.perform(ref, input: input, choice: body["choice"] as? String, context: context)
+        let extra = body["extra"] as? [String: String] ?? [:]
+        let output = await store.perform(ref, input: input, choice: body["choice"] as? String, extra: extra, context: context)
         if output.failed { return (200, ["kind": "error", "text": output.text]) }
         switch ActionOutput.parse(output.text) {
         case let .questions(list) where !skip:
@@ -576,7 +587,9 @@ final class MobileBridge: ObservableObject {
         case .sent: return (200, ["ok": true, "via": "conversation"])
         case .queued: return (200, ["ok": true, "via": "queued"])
         case .resumed: return (200, ["ok": true, "via": "resume"])
+        case .scheduled: return (200, ["ok": true, "via": "scheduled"])
         case .needsUpdate: return (409, ["error": "update the Claude Code connection in Kongi on the Mac"])
+        case .agentIdle: return (409, ["error": "Codex takes messages from Kongi only while it's working. Type in Codex for now."])
         case .failed: return (500, ["error": "could not send"])
         }
     }

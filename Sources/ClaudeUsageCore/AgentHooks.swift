@@ -40,9 +40,10 @@ public struct HookEvent: Sendable {
         permissionSuggestions = json["permission_suggestions"]?.arrayValue ?? []
     }
 
-    /// 앱의 답을 기다려야 하는 이벤트 (권한 요청, Claude의 선택형 질문)
+    /// 앱의 답을 기다려야 하는 이벤트 (권한 요청, Claude의 선택형 질문, Codex가 멈출 때: 줄 세운 말을 이어 넣을 수 있게)
     public var needsReply: Bool {
         name == "PermissionRequest" || (name == "PreToolUse" && toolName == "AskUserQuestion")
+            || (name == "Stop" && raw["kongi_agent"]?.stringValue == "codex")
     }
 
     /// Codex 훅 입력: turn_id가 있거나 대화 기록이 ~/.codex/ 아래에 있음 (Claude Code는 둘 다 아님)
@@ -177,6 +178,11 @@ public enum HookPaths {
 
 public enum HookReplies {
     /// `--wait` 도우미에게: 이 말로 대화를 깨웁니다 (Claude Code의 asyncRewake, 종료 코드 2 + stderr).
+    /// Codex의 Stop 훅 응답: 멈추지 말고 이 말을 새 요청으로 받아 이어 가게 합니다.
+    public static func stopContinue(_ text: String) -> JSONValue {
+        .object(["decision": .string("block"), "reason": .string(text)])
+    }
+
     public static func continuePrompt(_ text: String) -> JSONValue {
         .object(["continuePrompt": .string(text)])
     }

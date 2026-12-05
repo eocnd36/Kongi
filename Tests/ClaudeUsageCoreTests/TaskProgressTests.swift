@@ -223,3 +223,13 @@ import Testing
         #expect(ActionOutput.parse(json) == .questions([.init(question: "Pick", options: ["A · 1 GB", "B · 2 GB"], multiSelect: true, confirm: "Delete")]))
     }
 }
+
+@Suite struct ChoiceGroupTests {
+    @Test func decodesExtraChoiceRowsWithSafeVariableNames() throws {
+        let json = #"{"id":"a","title":"A","run":"a.sh","choiceGroups":[{"id":"target","title":{"en":"Run with"},"choices":[{"id":"opus","title":"Opus 5.5"}]},{"id":"x-y $z","choices":[]}]}"#
+        let action = try JSONDecoder().decode(ExtensionManifest.Action.self, from: Data(json.utf8))
+        #expect(action.choiceGroups?.first?.variable == "KONGI_CHOICE_TARGET")
+        #expect(action.choiceGroups?.first?.title?.text("ko") == "Run with")
+        #expect(action.choiceGroups?.last?.variable == "KONGI_CHOICE_XYZ")
+    }
+}

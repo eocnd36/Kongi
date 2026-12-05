@@ -26,7 +26,9 @@ enum AgentState: Codable, Equatable {
 
     var isBusy: Bool {
         switch self {
-        case .thinking, .running, .starting: return true
+        // 백그라운드 작업만 기다리는 것은 일하는 중이 아닙니다 (섬에서 '뒤에서 도는 중'으로 따로 보임).
+        case .running(let activity): return activity != AgentStore.waitingForBackground
+        case .thinking, .starting: return true
         default: return false
         }
     }
@@ -107,6 +109,8 @@ struct AgentSession: Codable, Identifiable, Equatable {
     var turnStartedAt: Date?
     /// 사용 한도 때문에 멈춘 시각 (이 대화에만 "초기화되면 이어서 하기"를 권합니다). 다시 입력하면 지워집니다.
     var limitStoppedAt: Date?
+    /// 한도가 아닌 이유로 작업을 마친 마지막 시각 ('끝날 때까지 계속'을 여기서 멈춤)
+    var doneAt: Date?
     /// Claude Code가 아닌 에이전트 (예: "codex"). 훅 도우미의 `--agent`로 붙습니다.
     var agent: String?
     /// 이번 요청의 할 일 목록 진행 (TodoWrite, Codex의 update_plan): 끝난 수 / 전체
@@ -121,7 +125,8 @@ struct AgentSession: Codable, Identifiable, Equatable {
     var title: String { agent == nil ? projectName : "\(projectName) · \(agentName)" }
 
     var isAlive: Bool {
-        state != .ended && (context.claudePid.map { $0 > 0 && kill($0, 0) == 0 } ?? false)
+        // Codex는 훅을 제한된 환경에서 돌려 프로세스를 못 찾을 때가 많습니다. 그때는 끝났다는 소식(SessionEnd)이 없으면 살아 있는 것으로 봅니다.
+        state != .ended && (context.claudePid.map { $0 > 0 && kill($0, 0) == 0 } ?? (agent == "codex"))
     }
 
     static let maxMessages = 150
@@ -183,6 +188,8 @@ final class AgentStore: ObservableObject {
     private var waiters: [String: HookConnection] = [:]
     /// 대화가 바쁠 때 아일랜드·휴대폰에서 보낸 말. 대화가 멈추면(기다리는 도우미가 연결되면) 전달합니다.
     @Published private(set) var queued: [String: [String]] = [:]
+    /// 사용자가 직접 /compact한 대화 (끝나면 입력 대기로, 자동 압축이면 하던 일을 계속)
+    private var manualCompacts = Set<String>()
     /// 대화마다 쓰다 만 말 (섬을 접었다 펴도, 파일을 끌어 놓아도 남음)
     @Published var drafts: [String: String] = [:]
 
@@ -254,7 +261,8 @@ final class AgentStore: ObservableObject {
         for session in sessions where session.state != .ended {
             guard let pid = session.context.claudePid, pid > 0 else { continue }
             let known = Set((background[session.id] ?? []).map(\.pid))
-            let jobs = BackgroundWork.jobs(under: pid).filter { !session.state.isBusy || known.contains($0.pid) }
+            let idle = !session.state.isBusy || session.state == .running(Self.waitingForBackground)
+            let jobs = BackgroundWork.jobs(under: pid).filter { idle || known.contains($0.pid) }
             if !jobs.isEmpty { next[session.id] = jobs }
         }
         let now = Date()
@@ -384,6 +392,11 @@ final class AgentStore: ObservableObject {
     /// 지난 세션 (끝났거나 Claude가 종료됨)
     var pastSessions: [AgentSession] { pinnedFirst(sessions.filter { $0.state == .ended }) }
 
+    static func recentlyWritten(_ path: String?, within seconds: TimeInterval) -> Bool {
+        guard let path, let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date else { return false }
+        return Date().timeIntervalSince(modified) < seconds
+    }
+
     private func loadHistory() {
         guard AppSettings.historyRetentionDays > 0,
               let data = try? Data(contentsOf: Self.historyURL),
@@ -398,7 +411,9 @@ final class AgentStore: ObservableObject {
             }
             // 앱이 꺼져 있던 사이 끝났을 수 있으니, 일하는 중이던 대화는 기록 끝을 다시 읽어 확인합니다.
             if session.state.isBusy { session.transcriptOffset = nil }
-            let alive = session.context.claudePid.map { $0 > 0 && kill($0, 0) == 0 } ?? false
+            // 프로세스를 모르는 Codex 대화는 기록 파일이 최근(15분)에 바뀌었으면 아직 진행 중으로 봅니다.
+            let alive = session.context.claudePid.map { $0 > 0 && kill($0, 0) == 0 }
+                ?? (session.agent == "codex" && Self.recentlyWritten(session.transcriptPath, within: 15 * 60))
             if !alive { session.state = .ended }
             for index in session.activities.indices where session.activities[index].status == .running && !alive {
                 session.activities[index].status = .succeeded
@@ -534,8 +549,19 @@ final class AgentStore: ObservableObject {
 
         switch event.name {
         case "SessionStart":
-            session.state = .waitingForInput
+            // 자동 압축 뒤의 SessionStart(source: compact)는 일하는 도중이므로 '입력 대기'로 바꾸지 않습니다.
+            if event.raw["source"]?.stringValue == "compact", manualCompacts.remove(session.id) == nil {
+                session.state = .thinking
+            } else {
+                session.state = .waitingForInput
+            }
             emit("session.start", session)
+        case "PreCompact":
+            let manual = event.raw["trigger"]?.stringValue == "manual"
+            if manual { manualCompacts.insert(session.id) }
+            // 자동 압축은 쉬는 동안 미리 만들어 두기도 하므로(다음 입력 때 적용), 일하던 중일 때만 '압축 중'으로 보입니다.
+            guard manual || session.state.isBusy else { break }
+            session.state = .running(Self.compacting)
         case "UserPromptSubmit":
             session.state = .thinking
             session.lastPrompt = event.prompt
@@ -585,6 +611,22 @@ final class AgentStore: ObservableObject {
                 break
             }
         case "Stop", "StopFailure":
+            // Codex는 쉬고 있는 대화를 깨울 수 없어서, 작업이 끝나는 순간에 줄 세워 둔 말을 이어 넣습니다.
+            if let connection, session.agent == "codex" {
+                if let texts = queued[session.id], !texts.isEmpty {
+                    queued[session.id] = nil
+                    connection.reply(HookReplies.stopContinue(Self.userMessage(texts.joined(separator: "\n\n"), from: "Kongi")))
+                    for index in session.messages.indices where session.messages[index].queued == true {
+                        session.messages[index].queued = nil
+                    }
+                    session.state = .thinking
+                    session.turnStartedAt = now
+                    save(session)
+                    return
+                }
+                connection.reply(nil)
+            }
+            let previousDone = session.doneAt
             session.state = event.name == "Stop" ? .done : .waitingForInput
             markRunningActivities(in: &session, as: event.name == "Stop" ? .succeeded : .failed)
             // 한도 때문에 멈췄는지: 오류 종류(StopFailure)나 마지막 안내 문구로 가려냅니다.
@@ -592,26 +634,26 @@ final class AgentStore: ObservableObject {
             let lastText = event.raw["last_assistant_message"]?.stringValue ?? ""
             if ["rate_limit", "billing_error"].contains(error) || Self.mentionsUsageLimit(lastText) {
                 session.limitStoppedAt = now
+                AppServices.shared.scheduler.limitStopped(session: session)
+            } else if event.name == "Stop" {
+                session.doneAt = now
             }
             // 마지막 대답은 훅에도 실려 옵니다 (대화 기록을 아직 못 읽었을 때를 위해).
             if let last = event.raw["last_assistant_message"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
                !last.isEmpty, !session.messages.contains(where: { $0.role == .assistant && $0.text == Self.clipped(last) }) {
                 Self.append(AgentMessage(id: UUID().uuidString, date: now, role: .assistant, text: Self.clipped(last)), to: &session)
             }
-            emit(event.name == "Stop" ? "session.done" : "session.error", session,
-                 ["message": .string(String((event.raw["last_assistant_message"]?.stringValue ?? "").prefix(2000)))])
-            guard event.name == "Stop" else { break }
+            let message = String((event.raw["last_assistant_message"]?.stringValue ?? "").prefix(2000))
+            guard event.name == "Stop" else {
+                emit("session.error", session, ["message": .string(message)])
+                break
+            }
             if let start = session.turnStartedAt, now.timeIntervalSince(start) > 5 {
                 session.turnDurations = Array(((session.turnDurations ?? []) + [now.timeIntervalSince(start)]).suffix(8))
             }
-            postSummary(for: session, now: now)
-            lastCompletion = now
-            if UserDefaults.standard.bool(forKey: AppSettings.agentNotifications) {
-                Notifier.post(
-                    title: String(localized: "\(session.projectName): done"),
-                    body: session.agent == nil ? String(localized: "Claude finished working.") : String(localized: "\(session.agentName) finished working.")
-                )
-            }
+            // 한도로 멈춘 것은 완료가 아닙니다 (한도 안내가 따로 뜸).
+            guard session.doneAt == now else { break }
+            confirmDone(session.id, at: now, previousDone: previousDone, message: message)
         case "SessionEnd":
             // 지우지 않고 기록으로 남깁니다 (보관 기간이 지나면 자동 삭제).
             session.state = .ended
@@ -751,7 +793,10 @@ final class AgentStore: ObservableObject {
         var changed = false
         for index in sessions.indices where sessions[index].state != .ended {
             let session = sessions[index]
-            let dead = session.context.claudePid.map { $0 > 0 && kill($0, 0) != 0 && errno == ESRCH } ?? false
+            // 프로세스를 모르는 Codex 대화: 1시간 넘게 소식이 없고 기록도 30분째 그대로면 닫힌 것으로 봅니다.
+            let dead = session.context.claudePid.map { $0 > 0 && kill($0, 0) != 0 && errno == ESRCH }
+                ?? (session.agent == "codex" && now.timeIntervalSince(session.updatedAt) > 3600
+                    && !Self.recentlyWritten(session.transcriptPath, within: 30 * 60))
             if dead || (now.timeIntervalSince(session.updatedAt) > 12 * 3600 && waiters[session.id] == nil) {
                 sessions[index].state = .ended
                 cancelWaiter(for: session.id)
@@ -780,7 +825,8 @@ final class AgentStore: ObservableObject {
     /// 이 폴더(또는 이 폴더를 품은 작업 영역)에서 아직 실행 중인 가장 최근 대화
     func liveSession(in path: String) -> AgentSession? {
         sessions.filter { session in
-            guard session.isAlive else { return false }
+            // 예약 프롬프트는 Claude Code용이라 다른 에이전트(Codex) 대화는 고르지 않습니다.
+            guard session.isAlive, session.agent == nil else { return false }
             if session.cwd == path { return true }
             guard let root = session.launchDirectory else { return false }
             return path == root || path.hasPrefix(root + "/")
@@ -864,6 +910,13 @@ final class AgentStore: ObservableObject {
                     changed = true
                 }
                 if changed { session.messages.sort { $0.date < $1.date } }
+                // 자동 압축은 Claude가 일하는 동안 뒤에서 미리 만들기도 합니다. 그 사이 대화가 계속 쌓이면 멈춰서 압축하는 게 아니므로 '압축 중'을 내립니다.
+                // 압축 신호(updatedAt) 뒤에 새로 쓴 글만 봅니다 (그 전에 쓰고 아직 못 읽은 글로 너무 일찍 내리지 않게).
+                if let index = self.sessions.firstIndex(where: { $0.id == sessionId }),
+                   self.sessions[index].state == .running(Self.compacting),
+                   result.messages.contains(where: { $0.date > self.sessions[index].updatedAt }) {
+                    self.sessions[index].state = .thinking
+                }
                 // 훅 이벤트를 놓쳤어도(앱 재시작, Esc로 중단) 대화 기록이 끝났다고 하면 "일하는 중"을 풀어 줍니다.
                 if let index = self.sessions.firstIndex(where: { $0.id == sessionId }) {
                     self.reconcile(index: index, with: result.turn)
@@ -886,11 +939,22 @@ final class AgentStore: ObservableObject {
         }
     }
 
+    /// 백그라운드 작업이 끝나길 기다리며 차례를 마친 상태 (일반 작업과 구분: 완료 알림 없음, 뒤에서 도는 명령은 계속 지켜봄)
+    nonisolated static var waitingForBackground: ToolActivity {
+        ToolActivity(kind: .other, toolName: String(localized: "Waiting for background tasks"), target: "")
+    }
+
+    static var compacting: ToolActivity {
+        ToolActivity(kind: .other, toolName: String(localized: "Compacting the conversation"), target: "")
+    }
+
     private func reconcile(index: Int, with turn: TranscriptReader.TurnState?) {
         guard sessions[index].state.isBusy, let turn else { return }
         let state: AgentState
         switch turn {
-        case let .ended(date) where date >= sessions[index].updatedAt.addingTimeInterval(-2): state = .done
+        case let .ended(date) where date >= sessions[index].updatedAt.addingTimeInterval(-2):
+            if sessions[index].state == .running(Self.waitingForBackground) { return }
+            state = .done
         case let .interrupted(date) where date >= sessions[index].updatedAt.addingTimeInterval(-2): state = .waitingForInput
         default: return
         }
@@ -899,6 +963,47 @@ final class AgentStore: ObservableObject {
             sessions[index].activities[activity].status = .succeeded
         }
         scheduleSave()
+    }
+
+    /// Claude는 백그라운드 작업(뒤에서 도는 명령·에이전트)을 기다리며 차례를 마치기도 합니다 (끝나면 알림을 받고 이어서 함).
+    /// 그런 게 남아 있으면 완료로 알리지 않고 '기다리는 중'으로 둡니다. 정말 끝난 차례에만 완료 알림을 보냅니다.
+    private func confirmDone(_ id: String, at now: Date, previousDone: Date?, message: String) {
+        guard let current = session(id) else { return }
+        let path = current.agent == nil ? current.transcriptPath : nil
+        // 이번 Claude Code 프로세스가 시작한 것만 셉니다 (다시 켜면 예전 작업은 알림 없이 사라짐).
+        let since = current.context.claudePid.flatMap(Self.processStart) ?? now.addingTimeInterval(-12 * 3600)
+        Task {
+            let pending = await Task.detached(priority: .userInitiated) {
+                path.map { TranscriptReader.pendingBackgroundTasks(URL(fileURLWithPath: $0), since: since) } ?? 0
+            }.value
+            // 그 사이 다른 일이 시작됐으면 이 완료는 지난 것입니다.
+            guard var session = self.session(id), session.state == .done, session.doneAt == now else { return }
+            if pending > 0 {
+                session.state = .running(Self.waitingForBackground)
+                session.doneAt = previousDone
+                save(session)
+                return
+            }
+            emit("session.done", session, ["message": .string(message)])
+            postSummary(for: session, now: now)
+            lastCompletion = now
+            if UserDefaults.standard.bool(forKey: AppSettings.agentNotifications),
+               !AppServices.shared.scheduler.isRunning(session) {
+                Notifier.post(
+                    title: String(localized: "\(session.projectName): done"),
+                    body: session.agent == nil ? String(localized: "Claude finished working.") : String(localized: "\(session.agentName) finished working.")
+                )
+            }
+        }
+    }
+
+    nonisolated private static func processStart(_ pid: Int32) -> Date? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard pid > 0, sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let start = info.kp_proc.p_starttime
+        return Date(timeIntervalSince1970: TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000)
     }
 
     /// 일이 끝나면 아일랜드에 잠깐: "my-app 완료 · 파일 3개  +120 −40 · 4분"
@@ -932,8 +1037,12 @@ final class AgentStore: ObservableObject {
         case queued
         /// 대화가 끝나 있어 같은 대화를 뒤에서 이어 실행함
         case resumed
+        /// 사용 한도가 다 차서, 초기화 직후 보내도록 예약함
+        case scheduled
         /// 연결을 업데이트해야 보낼 수 있음
         case needsUpdate
+        /// 쉬고 있는 Codex 대화라 여기서는 보낼 수 없음 (일하는 중에만 이어 넣을 수 있음)
+        case agentIdle
         case failed
     }
 
@@ -943,9 +1052,25 @@ final class AgentStore: ObservableObject {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, var session = session(sessionId) else { return .failed }
         let alive = session.isAlive
-        // Codex 등 다른 에이전트는 실행 중인 터미널에 입력하는 것만 됩니다.
+        // Codex 등 다른 에이전트: 터미널이면 바로 입력하고, Codex가 일하는 중이면 끝나는 순간에 이어 넣습니다.
+        // 쉬고 있는 Codex 대화는 밖에서 깨울 방법이 없습니다 (Codex 훅은 기다렸다가 깨우기를 지원하지 않음).
         if session.agent != nil {
-            return alive && session.state != .ended && TerminalJumper.send(text, to: session.context) ? .sent : .failed
+            if alive, session.state != .ended, TerminalJumper.send(text, to: session.context) { return .sent }
+            let idle = [.waitingForInput, .done, .ended].contains(session.state)
+            guard session.agent == "codex", alive, !idle else { return session.agent == "codex" ? .agentIdle : .failed }
+            queued[sessionId, default: []].append(text)
+            var message = AgentMessage(id: UUID().uuidString, date: Date(), role: .user, text: Self.clipped(text))
+            message.queued = true
+            Self.append(message, to: &session)
+            session.updatedAt = Date()
+            save(session)
+            return .queued
+        }
+        // 한도가 다 찼으면 지금 보내도 바로 멈추므로 초기화 뒤로 예약합니다 (실행될 때 대화에 기록됨).
+        let scheduler = AppServices.shared.scheduler
+        if let trigger = scheduler.limitTrigger {
+            scheduler.scheduleAfterReset(text, session: session, trigger: trigger)
+            return .scheduled
         }
         var message = AgentMessage(id: UUID().uuidString, date: Date(), role: .user, text: Self.clipped(text))
 
@@ -1064,7 +1189,11 @@ final class AgentStore: ObservableObject {
     // MARK: Requests
 
     private func addPermission(event: HookEvent, session: AgentSession, connection: HookConnection) {
-        guard UserDefaults.standard.bool(forKey: AppSettings.approvalsInIsland) else {
+        // Codex는 사용자에게 묻지 않는 모드(자동 검토 등)에서도 이 훅을 먼저 부릅니다. 묻지 않는 모드면 바로 Codex에 맡깁니다.
+        let codex = session.agent == "codex"
+        guard UserDefaults.standard.bool(forKey: AppSettings.approvalsInIsland),
+              !(codex && (!UserDefaults.standard.bool(forKey: AppSettings.codexApprovalsInIsland)
+                          || ["dontAsk", "bypassPermissions"].contains(event.permissionMode ?? ""))) else {
             connection.reply(nil)
             return
         }
@@ -1076,8 +1205,11 @@ final class AgentStore: ObservableObject {
             // 화면에 보여 줄 수 있는 프로젝트 범위 규칙만 "항상 허용"에 씁니다.
             suggestions: PermissionRule.safeSuggestions(event.permissionSuggestions)
         )
-        enqueue(AgentRequest(sessionId: session.id, createdAt: Date(), kind: .permission(info), connection: connection))
-        notifyAttention(session, body: String(localized: "Claude wants to use \(toolName)."))
+        // Codex는 답을 기다리는 동안 작업이 멈추므로, 잠깐(15초)만 보여 주고 답이 없으면 Codex가 평소대로 처리하게 둡니다.
+        enqueue(AgentRequest(sessionId: session.id, createdAt: Date(), kind: .permission(info), connection: connection),
+                fallback: codex ? 15 : nil)
+        notifyAttention(session, body: codex ? String(localized: "\(session.agentName) wants to use \(toolName).")
+                                             : String(localized: "Claude wants to use \(toolName)."))
     }
 
     private func addQuestion(event: HookEvent, session: AgentSession, connection: HookConnection) {
@@ -1090,13 +1222,14 @@ final class AgentStore: ObservableObject {
         notifyAttention(session, body: questions.first?.question ?? "")
     }
 
-    private func enqueue(_ request: AgentRequest) {
+    /// fallback: 이 시간(초)이 지나도 답이 없으면 원래 쪽(터미널·Codex)에 맡깁니다. nil이면 설정값.
+    private func enqueue(_ request: AgentRequest, fallback: Int? = nil) {
         requests.append(request)
         request.connection?.onClose = { [weak self] in
             // Claude를 멈추거나 터미널을 닫아 훅이 끝났습니다.
             self?.drop(request.id)
         }
-        let seconds = UserDefaults.standard.integer(forKey: AppSettings.approvalFallbackSeconds)
+        let seconds = fallback ?? UserDefaults.standard.integer(forKey: AppSettings.approvalFallbackSeconds)
         if seconds > 0 {
             fallbackTasks[request.id] = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(seconds) * NSEC_PER_SEC)
@@ -1132,7 +1265,8 @@ final class AgentStore: ObservableObject {
     func replyInTerminal(_ request: AgentRequest) {
         guard requests.contains(where: { $0.id == request.id }) else { return }
         finish(request, reply: nil)
-        setState(.waitingInTerminal, for: request.sessionId)
+        // Codex는 넘겨받은 요청을 스스로(자동 검토 등) 처리하므로 계속 일하는 것으로 둡니다.
+        setState(session(request.sessionId)?.agent == "codex" ? .thinking : .waitingInTerminal, for: request.sessionId)
     }
 
     private func finish(_ request: AgentRequest, reply: JSONValue?) {
@@ -1173,7 +1307,7 @@ final class AgentStore: ObservableObject {
     static func detail(toolName: String, input: JSONValue?) -> String {
         switch toolName {
         // 명령 전체, apply_patch는 패치 전체 (승인 화면에 쓰임). 명령을 못 찾으면 아래에서 입력 전체를 보여 줍니다.
-        case "Bash", "shell", "exec_command", "apply_patch" where ToolActivity.commandText(input) != nil:
+        case let name where ["Bash", "shell", "exec_command", "apply_patch"].contains(name) && ToolActivity.commandText(input) != nil:
             return ToolActivity.commandText(input) ?? ""
         case "Edit", "MultiEdit", "Write", "Read": return input?["file_path"]?.stringValue ?? ""
         case "NotebookEdit": return input?["notebook_path"]?.stringValue ?? ""

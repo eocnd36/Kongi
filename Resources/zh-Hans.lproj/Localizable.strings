@@ -517,7 +517,6 @@
 /* Updates and Codex */
 "Important fixes" = "重要修复";
 "Show Codex usage" = "显示 Codex 用量";
-"Adds your Codex 5-hour limit from the Codex extension." = "同时显示 Codex 扩展提供的 5 小时限额。";
 
 /* Feedback and extension updates */
 "Send feedback" = "发送反馈";
@@ -592,3 +591,45 @@
 /* Session summary */
 "Show all" = "查看全部";
 "Show less" = "收起";
+
+/* Notices */
+"Recent notices %lld" = "最近通知 %lld";
+
+/* Extension actions */
+"Recent" = "最近输入";
+"Clear history" = "清除记录";
+
+/* Continue after limit */
+"Continue now" = "立即继续";
+"Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing." = "用量限额还有余量。无需输入，立即向此对话发送“从中断的地方继续。”";
+"After a reset, continue" = "重置后继续";
+"Once" = "1 次";
+"Until the work is done" = "直到工作完成";
+"When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes." = "继续的对话再次达到限额时，Kongi 会在下次重置后再次继续，直到 Claude 完成工作。";
+"Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again." = "Kongi 现在无法连接到此对话。请先关闭并重新打开一次（或发送任意消息），然后重试。";
+"More" = "更多";
+"%@ is working — sends when it finishes" = "%@ 正在工作 — 完成后发送";
+"Codex takes messages from here only while it's working. Type in Codex for now." = "只有 Codex 正在工作时才能从这里发送。现在请直接在 Codex 中输入。";
+"%@ wants to use %@." = "%1$@ 想要使用 %2$@。";
+"Shows what Codex is doing in the island, like Claude Code, with your Codex limits." = "像 Claude Code 一样在灵动岛显示 Codex 的工作，并显示 Codex 用量上限。";
+"Answer Codex approvals in the island" = "也在灵动岛处理 Codex 的审批";
+"Approve Kongi in Codex" = "请在 Codex 中批准 Kongi";
+"Codex is off" = "Codex 连接已关闭";
+"Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island." = "Codex 需要你批准一次才会运行 Kongi。在此之前，Codex 的工作不会显示在灵动岛中。";
+"Connected to Codex" = "已连接 Codex";
+"See how" = "查看方法";
+"Shows your Codex limits next to Claude's." = "在 Claude 用量旁显示 Codex 上限。";
+"Sign in" = "登录";
+"Sign in to Codex" = "请登录 Codex";
+"Sign in with your ChatGPT account to see your Codex limits." = "使用 ChatGPT 账户登录以查看 Codex 上限。";
+"Turn off" = "关闭";
+"Turn on" = "打开";
+"When off, Codex handles approvals itself and never waits for Kongi." = "关闭后，Codex 会自行处理审批，不会等待 Kongi。";
+
+"Long conversation (about %@ tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit." = "对话很长（约 %@ token）。超过一小时后缓存会失效，继续时会重新读取整个对话，消耗更多额度。";
+"Compacting the conversation" = "正在压缩对话";
+"How Claude runs" = "Claude 的运行方式";
+"Hide the island over long app menus" = "在菜单很长的应用中隐藏灵动岛";
+"In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac." = "在菜单延伸到菜单栏中间的应用中，灵动岛会隐藏，直到你把指针移上去。Kongi 需要辅助功能权限才能知道应用菜单在哪里结束。不会有任何内容离开这台 Mac。";
+"Usage limit reached — sends right after it resets" = "已达用量上限 — 重置后立即发送";
+"Waiting for background tasks" = "正在等待后台任务";

@@ -1,10 +1,10 @@
 {
   "name": "Codex",
   "description": "Use Codex like Claude Code in Kongi: sessions and approvals in the island, and your Codex limits in the menu bar window.",
-  "version": "2.1",
+  "version": "2.2",
   "run": "main.sh",
   "uninstall": "uninstall.sh",
-  "minKongi": "2.1.0",
+  "minKongi": "2.2.3",
   "permissions": [
     "files-read",
     "files-write",

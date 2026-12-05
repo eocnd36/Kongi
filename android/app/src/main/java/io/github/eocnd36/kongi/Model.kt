@@ -59,6 +59,7 @@ data class SessionSummary(
     val added: Int,
     val removed: Int,
     val continueScheduled: Boolean,
+    val limitStopped: Boolean = false,
     val step: String,
     val stepKind: String,
     val thinking: Boolean,
@@ -90,6 +91,7 @@ data class SessionSummary(
             added = o.optInt("added"),
             removed = o.optInt("removed"),
             continueScheduled = o.optBoolean("continueScheduled"),
+            limitStopped = o.optBoolean("limitStopped"),
             step = o.optString("step"),
             stepKind = o.optString("stepKind"),
             thinking = o.optBoolean("thinking"),
@@ -122,6 +124,8 @@ data class ActionInfo(
     val wantsProject: Boolean,
     val choiceTitle: String,
     val choices: List<Pair<String, String>>,
+    /** 선택지 줄을 더 둔 경우 (id, 제목, 보기들) */
+    val groups: List<ChoiceGroup> = emptyList(),
 ) {
     companion object {
         fun parse(o: JSONObject) = ActionInfo(
@@ -130,9 +134,19 @@ data class ActionInfo(
             monospaced = o.optBoolean("monospaced"), wantsProject = o.optBoolean("wantsProject"),
             choiceTitle = o.optString("choiceTitle"),
             choices = o.optJSONArray("choices").objects().map { it.optString("id") to it.optString("title") },
+            groups = o.optJSONArray("groups").objects().map { g ->
+                g.optJSONArray("choices").objects().partition { !it.optBoolean("more") }.let { (main, more) ->
+                    ChoiceGroup(g.optString("id"), g.optString("title"), main.map { it.optString("id") to it.optString("title") },
+                        more.map { it.optString("id") to it.optString("title") })
+                }
+            },
         )
     }
 }
+
+@Immutable
+/** more: 처음엔 숨기고 "…"를 눌러야 보이는 선택지 */
+data class ChoiceGroup(val id: String, val title: String, val choices: List<Pair<String, String>>, val more: List<Pair<String, String>> = emptyList())
 
 /** 확장의 일 결과: 글(과 메모), 더 알아야 할 질문, 또는 오류 */
 @Immutable

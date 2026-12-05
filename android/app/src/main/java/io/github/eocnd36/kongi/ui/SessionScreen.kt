@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.AccountTree
@@ -38,7 +39,7 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.Search
@@ -127,6 +128,11 @@ fun SessionScreen(id: String, snackbar: SnackbarHostState) {
                         }
                     },
                     actions = {
+                        if (summary != null && !summary.ended && summary.limitStopped) {
+                            IconButton(onClick = { scope.launch { AppModel.continueNow(id) } }) {
+                                Icon(Icons.Filled.PlayArrow, stringResource(R.string.continue_now), tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                         if (summary != null && !summary.ended) {
                             IconButton(
                                 onClick = { scope.launch { AppModel.continueAfterReset(id) } },
@@ -332,7 +338,7 @@ private fun icon(kind: String): ImageVector = when (kind) {
     "web" -> Icons.Outlined.Language
     "agent" -> Icons.Outlined.AccountTree
     "plan" -> Icons.Outlined.Checklist
-    "question" -> Icons.Outlined.HelpOutline
+    "question" -> Icons.AutoMirrored.Outlined.HelpOutline
     else -> Icons.Outlined.Extension
 }
 

@@ -63,46 +63,38 @@ struct ScheduleListView: View {
     private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Scheduled prompts").font(.title2.weight(.semibold))
-                    Text("Send a prompt to Claude Code in a project when your usage limit resets, or at a time you choose.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Button {
-                    creating = true
-                } label: {
-                    Label("New schedule", systemImage: "plus")
-                }
-                .controlSize(.large)
+        KPage(title: String(localized: "Scheduled prompts"),
+              subtitle: String(localized: "Send a prompt to Claude Code in a project when your usage limit resets, or at a time you choose.")) {
+            KButton(title: String(localized: "New schedule"), symbol: "plus", style: .primary) { creating = true }
                 .keyboardShortcut("n")
-            }
-            .padding(20)
-
-            Divider()
-
-            if scheduler.prompts.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "calendar.badge.clock").font(.system(size: 34)).foregroundStyle(.secondary)
-                    Text("No scheduled prompts yet").font(.headline)
-                    Text("Tip: when you hit the session limit, the island offers to continue automatically after the reset.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+        } content: {
+            KCard {
+                KRow(title: String(localized: "After a reset, continue"),
+                     detail: String(localized: "When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes.")) {
+                    ContinueRepeatPicker(segmented: true)
                 }
-                .padding(40)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            if scheduler.prompts.isEmpty {
+                KCard {
+                    VStack(spacing: 8) {
+                        Image(systemName: "calendar.badge.clock").font(.system(size: 30)).foregroundStyle(KongiTheme.secondary)
+                        Text("No scheduled prompts yet").font(.system(size: 14, weight: .semibold))
+                        Text("Tip: when you hit the session limit, the island offers to continue automatically after the reset.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(KongiTheme.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, 18)
+                    .frame(maxWidth: .infinity)
+                }
             } else {
-                List {
-                    ForEach(scheduler.prompts) { prompt in
+                KCard {
+                    ForEach(Array(scheduler.prompts.enumerated()), id: \.element.id) { index, prompt in
+                        if index > 0 { KDivider().padding(.vertical, 12) }
                         ScheduleRow(prompt: prompt, now: now) { editing = prompt }
                     }
                 }
-                .listStyle(.inset)
             }
         }
         .frame(minWidth: 480, minHeight: 380)
@@ -129,70 +121,58 @@ private struct ScheduleRow: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 18))
-                .foregroundStyle(prompt.enabled && !prompt.finished ? Color.accentColor : .secondary)
+                .foregroundStyle(prompt.enabled && !prompt.finished ? KongiTheme.accent : KongiTheme.muted)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(verbatim: prompt.projectName).font(.headline)
+                    Text(verbatim: prompt.projectName).font(.system(size: 14, weight: .semibold))
                     if prompt.sessionId != nil {
-                        Text("This conversation")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                        tag(String(localized: "This conversation"), color: KongiTheme.accent)
                     } else if prompt.continueConversation {
-                        Text("Continues chat")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                        tag(String(localized: "Continues chat"), color: KongiTheme.secondary)
                     }
                 }
                 Text(verbatim: prompt.prompt)
-                    .font(.callout)
+                    .font(.system(size: 13))
                     .lineLimit(2)
                 Text(verbatim: "\(prompt.triggerDescription) · \(prompt.permission.title)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(KongiTheme.secondary)
                 Text(status)
-                    .font(.caption.weight(.medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(statusColor)
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 6) {
+            VStack(alignment: .trailing, spacing: 8) {
                 Toggle("", isOn: Binding(
                     get: { prompt.enabled && !prompt.finished },
                     set: { scheduler.setEnabled($0, for: prompt.id) }
                 ))
-                .toggleStyle(.switch)
+                .toggleStyle(KSwitchStyle())
                 .labelsHidden()
-                .controlSize(.small)
-                HStack(spacing: 4) {
+                HStack(spacing: 6) {
                     if scheduler.running.contains(prompt.id) {
-                        Button("Stop") { scheduler.stop(prompt.id) }
+                        KIconButton(symbol: "stop.fill", help: String(localized: "Stop")) { scheduler.stop(prompt.id) }
                     } else {
-                        Button("Run now") { scheduler.runNow(prompt.id) }
+                        KIconButton(symbol: "play.fill", help: String(localized: "Run now")) { scheduler.runNow(prompt.id) }
                     }
                     if let log = scheduler.logURL(for: prompt.id) {
-                        Button {
-                            NSWorkspace.shared.open(log)
-                        } label: {
-                            Image(systemName: "doc.text")
-                        }
-                        .help(Text("Show output"))
+                        KIconButton(symbol: "doc.text", help: String(localized: "Show output")) { NSWorkspace.shared.open(log) }
                     }
-                    Button(action: edit) { Image(systemName: "pencil") }
-                        .help(Text("Edit"))
-                    Button(role: .destructive) {
-                        scheduler.delete(prompt.id)
-                    } label: {
-                        Image(systemName: "trash")
-                    }
-                    .help(Text("Delete"))
+                    KIconButton(symbol: "pencil", help: String(localized: "Edit"), action: edit)
+                    KIconButton(symbol: "trash", help: String(localized: "Delete"), destructive: true) { scheduler.delete(prompt.id) }
                 }
-                .controlSize(.small)
             }
         }
-        .padding(.vertical, 6)
+    }
+
+    private func tag(_ text: String, color: Color) -> some View {
+        Text(verbatim: text)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Capsule().fill(color.opacity(0.15)))
     }
 
     private var icon: String {
@@ -297,98 +277,94 @@ private struct ScheduleEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(existing == nil ? String(localized: "New schedule") : String(localized: "Edit schedule"))
-                .font(.title3.weight(.semibold))
+                .font(.system(size: 20, weight: .bold))
 
-            Form {
-                Picker("Send to", selection: $targetSessionId) {
-                    Text("A new run in a folder").tag("")
-                    ForEach(targetSessions) { session in
-                        Text(String(localized: "Conversation in \(session.projectName)")).tag(session.id)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    KCard {
+                        KRow(title: String(localized: "Send to"),
+                             detail: targetSessionId.isEmpty ? nil : String(localized: "The prompt is typed into that conversation's terminal (Terminal, iTerm). If the terminal is closed, the same conversation is resumed with claude --resume.")) {
+                            KMenu(selection: $targetSessionId, options: [("", String(localized: "A new run in a folder"))]
+                                  + targetSessions.map { ($0.id, String(localized: "Conversation in \($0.projectName)")) })
+                        }
+                        if targetSessionId.isEmpty {
+                            KDivider()
+                            KRow(title: String(localized: "Project")) {
+                                HStack(spacing: 8) {
+                                    KMenu(selection: $projectPath, options: (projectPath.isEmpty ? [("", String(localized: "Choose a folder"))] : [])
+                                          + recentProjects.map { ($0, ($0 as NSString).abbreviatingWithTildeInPath) })
+                                    KIconButton(symbol: "folder", help: String(localized: "Choose folder…"), action: chooseFolder)
+                                }
+                            }
+                            KDivider()
+                            KToggleRow(title: String(localized: "Continue the last conversation in this folder"), isOn: $continueConversation)
+                        }
                     }
-                }
-                if !targetSessionId.isEmpty {
-                    Text("The prompt is typed into that conversation's terminal (Terminal, iTerm). If the terminal is closed, the same conversation is resumed with claude --resume.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if targetSessionId.isEmpty {
-                Picker("Project", selection: $projectPath) {
-                    if projectPath.isEmpty { Text("Choose a folder").tag("") }
-                    ForEach(recentProjects, id: \.self) { path in
-                        Text(verbatim: (path as NSString).abbreviatingWithTildeInPath).tag(path)
-                    }
-                }
-                HStack {
-                    Spacer()
-                    Button("Choose folder…", action: chooseFolder)
-                }
-                }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Prompt")
+                    KLabel(String(localized: "Prompt"))
                     TextEditor(text: $prompt)
-                        .font(.body)
-                        .frame(height: 80)
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
-                }
+                        .font(.system(size: 13))
+                        .scrollContentBackground(.hidden)
+                        .frame(height: 90)
+                        .padding(8)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.05)))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(KongiTheme.line))
 
-                Picker("When", selection: $triggerKind) {
-                    ForEach(ScheduleTriggerKind.allCases) { kind in
-                        Text(kind.title).tag(kind)
+                    KLabel(String(localized: "When"))
+                    KCard {
+                        KRow(title: String(localized: "When"), detail: triggerKind == .time ? nil : resetHint) {
+                            KMenu(selection: $triggerKind, options: ScheduleTriggerKind.allCases.map { ($0, $0.title) })
+                        }
+                        if triggerKind == .time {
+                            KDivider()
+                            KRow(title: String(localized: "Time")) {
+                                DatePicker("", selection: $date).labelsHidden().datePickerStyle(.field)
+                            }
+                        }
+                        KDivider()
+                        KToggleRow(title: triggerKind == .time ? String(localized: "Repeat every day") : String(localized: "Repeat after every reset"), isOn: $repeats)
                     }
-                }
-                if triggerKind == .time {
-                    DatePicker("Time", selection: $date)
-                }
-                Toggle(triggerKind == .time ? String(localized: "Repeat every day") : String(localized: "Repeat after every reset"), isOn: $repeats)
-                if triggerKind != .time {
-                    Text(resetHint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
 
-                if targetSessionId.isEmpty {
-                    Toggle("Continue the last conversation in this folder", isOn: $continueConversation)
-                }
-                Picker("Permissions", selection: $permission) {
-                    ForEach(ScheduledPrompt.Permission.allCases, id: \.self) { permission in
-                        Text(permission.title).tag(permission)
+                    KLabel(String(localized: "How Claude runs"))
+                    KCard {
+                        KRow(title: String(localized: "Permissions"),
+                             detail: String(localized: "Nobody is there to approve requests during a scheduled run, so choose what Claude may do on its own.")) {
+                            KMenu(selection: $permission, options: ScheduledPrompt.Permission.allCases.map { ($0, $0.title) })
+                        }
+                        KDivider()
+                        KRow(title: String(localized: "Model")) {
+                            KMenu(selection: $model, options: [("", String(localized: "Claude Code default"))]
+                                  + ["fable", "opus", "sonnet", "haiku"].map { ($0, $0.capitalized) })
+                        }
+                        KDivider()
+                        KRow(title: String(localized: "Effort")) {
+                            KMenu(selection: $effort, options: [("", String(localized: "Claude Code default"))]
+                                  + ScheduledPrompt.effortLevels.map { ($0, $0) })
+                        }
                     }
-                }
-                Text("Nobody is there to approve requests during a scheduled run, so choose what Claude may do on its own.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Picker("Model", selection: $model) {
-                    Text("Claude Code default").tag("")
-                    ForEach(["fable", "opus", "sonnet", "haiku"], id: \.self) { Text(verbatim: $0.capitalized).tag($0) }
-                }
-                Picker("Effort", selection: $effort) {
-                    Text("Claude Code default").tag("")
-                    ForEach(ScheduledPrompt.effortLevels, id: \.self) { Text(verbatim: $0).tag($0) }
                 }
             }
-            .formStyle(.grouped)
 
-            HStack {
+            HStack(spacing: 10) {
                 Spacer()
-                Button("Cancel", role: .cancel) {
+                KButton(title: String(localized: "Cancel")) {
                     AppServices.shared.scheduleDraft = nil
                     close()
                 }
                 .keyboardShortcut(.cancelAction)
-                Button(existing == nil ? String(localized: "Schedule") : String(localized: "Save")) {
+                KButton(title: existing == nil ? String(localized: "Schedule") : String(localized: "Save"), style: .primary) {
                     save()
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canSave)
+                .opacity(canSave ? 1 : 0.45)
             }
         }
-        .padding(20)
-        .frame(width: 520)
+        .padding(22)
+        .frame(width: 560, height: 640)
+        .background(KongiTheme.card)
     }
 
     private var resetHint: String {

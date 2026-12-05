@@ -6,7 +6,6 @@
     <string name="link_title">Подключено к %1$s</string>
     <string name="link_waiting">Поиск %1$s в этой сети Wi-Fi…</string>
     <string name="allow_tool">Разрешить %1$s?</string>
-    <string name="needs_you">%1$s: нужно ваше действие</string>
     <string name="question">У Claude есть вопрос</string>
     <string name="allow">Разрешить</string>
     <string name="deny">Отклонить</string>
@@ -41,6 +40,8 @@
     <string name="sent_resumed">Разговор закончился, поэтому он продолжится в фоне</string>
     <string name="continue_after_reset">Продолжить после сброса лимита</string>
     <string name="continue_scheduled">Продолжится после сброса лимита</string>
+    <string name="continue_now">Продолжить сейчас</string>
+    <string name="continue_sent">Отправлено «Продолжи с того места, где остановился.»</string>
     <string name="settings">Настройки</string>
     <string name="this_phone">Этот телефон</string>
     <string name="connected_mac">Подключённый Mac</string>
@@ -100,4 +101,5 @@
     <string name="continue_answers">Продолжить</string>
     <string name="skip">Пропустить</string>
     <string name="cancel">Отмена</string>
+    <string name="more_choices">Ещё</string>
 </resources>

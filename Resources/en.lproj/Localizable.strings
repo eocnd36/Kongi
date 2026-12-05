@@ -242,7 +242,6 @@
 /* Updates and Codex */
 "Important fixes" = "Important fixes";
 "Show Codex usage" = "Show Codex usage";
-"Adds your Codex 5-hour limit from the Codex extension." = "Adds your Codex 5-hour limit from the Codex extension.";
 
 /* Feedback and extension updates */
 "Send feedback" = "Send feedback";
@@ -317,3 +316,46 @@
 /* Session summary */
 "Show all" = "Show all";
 "Show less" = "Show less";
+
+/* Notices */
+"Recent notices %lld" = "Recent notices %lld";
+
+/* Extension actions */
+"Recent" = "Recent";
+"Clear history" = "Clear history";
+
+/* Continue after limit */
+"Continue now" = "Continue now";
+"Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing." = "Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing.";
+"After a reset, continue" = "After a reset, continue";
+"Once" = "Once";
+"Until the work is done" = "Until the work is done";
+"When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes." = "When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes.";
+"Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again." = "Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again.";
+"More" = "More";
+"%@ is working — sends when it finishes" = "%@ is working — sends when it finishes";
+"Codex takes messages from here only while it's working. Type in Codex for now." = "Codex takes messages from here only while it's working. Type in Codex for now.";
+"%@ wants to use %@." = "%1$@ wants to use %2$@.";
+"Shows what Codex is doing in the island, like Claude Code, with your Codex limits." = "Shows what Codex is doing in the island, like Claude Code, with your Codex limits.";
+"Answer Codex approvals in the island" = "Answer Codex approvals in the island";
+"Approve Kongi in Codex" = "Approve Kongi in Codex";
+"Codex is off" = "Codex is off";
+"Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island." = "Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island.";
+"Connected to Codex" = "Connected to Codex";
+"See how" = "See how";
+"Shows your Codex limits next to Claude's." = "Shows your Codex limits next to Claude's.";
+"Sign in" = "Sign in";
+"Sign in to Codex" = "Sign in to Codex";
+"Sign in with your ChatGPT account to see your Codex limits." = "Sign in with your ChatGPT account to see your Codex limits.";
+"Turn off" = "Turn off";
+"Turn on" = "Turn on";
+"When off, Codex handles approvals itself and never waits for Kongi." = "When off, Codex handles approvals itself and never waits for Kongi.";
+
+"Long conversation (about %@ tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit." = "Long conversation (about %@ tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit.";
+"Compacting the conversation" = "Compacting the conversation";
+"How Claude runs" = "How Claude runs";
+"Allow" = "Allow";
+"Hide the island over long app menus" = "Hide the island over long app menus";
+"In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac." = "In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac.";
+"Usage limit reached — sends right after it resets" = "Usage limit reached — sends right after it resets";
+"Waiting for background tasks" = "Waiting for background tasks";

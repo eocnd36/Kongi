@@ -131,6 +131,69 @@ public enum TranscriptReader {
         return (start + UInt64(data.distance(from: data.startIndex, to: lastNewline)) + 1, messages, turn, branch)
     }
 
+    /// 마지막 응답 때 대화가 차지한 크기(토큰): 입력 + 캐시에서 읽음 + 캐시에 씀. 모르면 nil.
+    /// 파일 끝 512KB만 봅니다 (응답마다 usage가 적혀 있어 마지막 것이면 충분).
+    public static func contextTokens(_ url: URL) -> Int? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        try? handle.seek(toOffset: size > 512 * 1024 ? size - 512 * 1024 : 0)
+        let data = handle.readDataToEndOfFile()
+        for line in data.split(separator: 0x0A).reversed() where line.range(of: Data(#""usage""#.utf8)) != nil {
+            guard let json = try? JSONDecoder().decode(JSONValue.self, from: Data(line)),
+                  json["type"]?.stringValue == "assistant", let usage = json["message"]?["usage"] else { continue }
+            let total = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"]
+                .compactMap { usage[$0]?.numberValue }.reduce(0, +)
+            if total > 0 { return Int(total) }
+        }
+        return nil
+    }
+
+    /// 아직 끝나지 않은 백그라운드 작업(뒤에서 도는 명령·에이전트) 수.
+    /// Claude는 이것들을 기다리며 차례를 마치기도 해서(끝나면 알림을 받고 이어서 함), 0이 아니면 아직 일이 남은 것입니다.
+    /// `since`보다 먼저 시작한 것은 세지 않습니다 (Claude Code를 다시 켜면 알림 없이 사라지므로).
+    public static func pendingBackgroundTasks(_ url: URL, since: Date) -> Int {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return 0 }
+        let markers = ["run_in_background", "task-notification", "running in background with ID", "agentId:", "TaskStop", "KillShell"]
+            .map { Data($0.utf8) }
+        var launched = Set<String>()   // tool_use id
+        var finished = Set<String>()
+        var taskIds = [String: String]() // 작업 ID (b0kekeabn, a1b8...) → tool_use id
+        var stopped = Set<String>()      // TaskStop으로 멈춘 작업 ID
+        for line in data.split(separator: 0x0A) where markers.contains(where: { line.range(of: $0) != nil }) {
+            guard let json = try? JSONDecoder().decode(JSONValue.self, from: Data(line)) else { continue }
+            let text = String(decoding: line, as: UTF8.self)
+            // 끝났다는 알림 (상태와 관계없이: completed, failed, killed)
+            if text.contains("task-notification") {
+                for match in text.matches(of: #/<tool-use-id>(toolu_[A-Za-z0-9]+)</tool-use-id>/#) { finished.insert(String(match.1)) }
+            }
+            guard case .array(let blocks)? = json["message"]?["content"] else { continue }
+            for block in blocks {
+                switch block["type"]?.stringValue {
+                case "tool_use":
+                    guard let id = block["id"]?.stringValue, let input = block["input"] else { continue }
+                    if input["run_in_background"]?.boolValue == true {
+                        let date = json["timestamp"]?.stringValue.flatMap { dateFormatter.date(from: $0) } ?? Date()
+                        if date >= since { launched.insert(id) }
+                    }
+                    if ["TaskStop", "KillShell"].contains(block["name"]?.stringValue ?? ""),
+                       let task = input["task_id"]?.stringValue ?? input["shell_id"]?.stringValue {
+                        stopped.insert(task)
+                    }
+                case "tool_result":
+                    guard let id = block["tool_use_id"]?.stringValue else { continue }
+                    if let match = text.firstMatch(of: #/(?:running in background with ID: |agentId: )([A-Za-z0-9]+)/#) {
+                        taskIds[String(match.1)] = id
+                    }
+                default:
+                    break
+                }
+            }
+        }
+        finished.formUnion(stopped.compactMap { taskIds[$0] })
+        return launched.subtracting(finished).count
+    }
+
     /// 한 줄이 차례의 진행에 대해 알려 주는 것
     static func turnState(_ line: Data) -> TurnState? {
         guard let json = try? JSONDecoder().decode(JSONValue.self, from: line),

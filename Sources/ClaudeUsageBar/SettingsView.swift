@@ -109,11 +109,7 @@ struct KToggleRow: View {
 
     var body: some View {
         KRow(title: title, detail: detail) {
-            Toggle("", isOn: $isOn)
-                .toggleStyle(.switch)
-                .labelsHidden()
-                .tint(KongiTheme.accent)
-                .controlSize(.small)
+            Toggle("", isOn: $isOn).toggleStyle(KSwitchStyle()).labelsHidden()
         }
     }
 }
@@ -143,20 +139,127 @@ struct KButton: View {
     }
 }
 
-/// 메뉴로 고르는 칸
+/// 메뉴로 고르는 칸: 지금 값과 ⌃⌄가 든 유리 알약. 누르면 목록이 열립니다.
 struct KMenu<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(Value, String)]
 
     var body: some View {
-        Picker("", selection: $selection) {
+        Menu {
             ForEach(options, id: \.0) { option in
-                Text(verbatim: option.1).tag(option.0)
+                Button {
+                    selection = option.0
+                } label: {
+                    if option.0 == selection { Label(option.1, systemImage: "checkmark") } else { Text(verbatim: option.1) }
+                }
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Text(verbatim: options.first { $0.0 == selection }?.1 ?? "–")
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
             }
         }
-        .pickerStyle(.menu)
-        .labelsHidden()
+        // macOS 메뉴 버튼은 라벨의 바탕을 지우므로, 둥근 유리 바탕은 메뉴 바깥에 입힙니다.
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .fixedSize()
+        .tint(KongiTheme.text)
+        .foregroundStyle(KongiTheme.text)
+        .padding(.horizontal, 12)
+        .frame(height: 28)
+        .kongiGlass(Capsule(), interactive: true)
+        .contentShape(Capsule())
+    }
+}
+
+/// Kongi 스위치: 켜지면 민트, 손잡이가 미끄러집니다.
+struct KSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.label
+            Capsule()
+                .fill(configuration.isOn ? KongiTheme.accent : Color.white.opacity(0.14))
+                .frame(width: 38, height: 22)
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle().fill(.white).frame(width: 18, height: 18).padding(2)
+                        .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+                }
+                .animation(.spring(response: 0.28, dampingFraction: 0.8), value: configuration.isOn)
+                .contentShape(Capsule())
+                .onTapGesture { configuration.isOn.toggle() }
+                .accessibilityElement()
+                .accessibilityAddTraits(.isButton)
+                .accessibilityValue(Text(configuration.isOn ? "On" : "Off"))
+                .accessibilityAction { configuration.isOn.toggle() }
+        }
+    }
+}
+
+/// 몇 개 중 하나 고르기: 선택 표시가 미끄러지는 알약 묶음
+struct KSegmented<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [(Value, String)]
+    @Namespace private var segments
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.0) { option in
+                let selected = option.0 == selection
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { selection = option.0 }
+                } label: {
+                    Text(verbatim: option.1)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(selected ? KongiTheme.onAccent : KongiTheme.secondary)
+                        .padding(.horizontal, 12)
+                        .frame(height: 26)
+                        .background {
+                            if selected { Capsule().fill(KongiTheme.accent).matchedGeometryEffect(id: "segment", in: segments) }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(IslandPressStyle())
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(Color.white.opacity(0.06)))
+        .fixedSize()
+    }
+}
+
+/// 아이콘만 있는 동그란 버튼 (편집·삭제처럼 작은 동작)
+struct KIconButton: View {
+    let symbol: String
+    let help: String
+    var destructive = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(destructive ? KongiTheme.red : KongiTheme.text)
+                .frame(width: 28, height: 28)
+                .kongiGlass(Circle(), interactive: true)
+                .contentShape(Circle())
+        }
+        .buttonStyle(IslandPressStyle())
+        .help(Text(verbatim: help))
+        .accessibilityLabel(Text(verbatim: help))
+    }
+}
+
+extension View {
+    /// 글 입력 칸: 둥근 어두운 바탕과 얇은 테두리
+    func kongiField() -> some View {
+        self.textFieldStyle(.plain)
+            .font(.system(size: 13))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.05)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(KongiTheme.line))
     }
 }
 
@@ -166,8 +269,6 @@ struct GeneralPane: View {
     @EnvironmentObject private var store: UsageStore
     @AppStorage(AppSettings.menuBarStyle) private var styleRaw = MenuBarStyle.sessionAndWeekly.rawValue
     @AppStorage(AppSettings.refreshMinutes) private var refreshMinutes = 5
-    @AppStorage(AppSettings.menuBarCodex) private var showCodex = true
-    @ObservedObject private var tasks = AppServices.shared.tasks
     @AppStorage(AppSettings.checkForUpdates) private var checkForUpdates = true
     @AppStorage(AppSettings.autoInstallUpdates) private var autoInstallUpdates = false
     @State private var launchAtLogin = LoginItem.isEnabled
@@ -190,11 +291,6 @@ struct GeneralPane: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 2)
-                }
-                if tasks.widgets.contains(where: { $0.id == "codex-5h" }) {
-                    KDivider()
-                    KToggleRow(title: String(localized: "Show Codex usage"),
-                               detail: String(localized: "Adds your Codex 5-hour limit from the Codex extension."), isOn: $showCodex)
                 }
                 KDivider()
                 KRow(title: String(localized: "Refresh every")) {
@@ -335,11 +431,25 @@ struct IslandPane: View {
     @AppStorage(AppSettings.islandShowsCharging) private var showsCharging = true
     @AppStorage(AppSettings.islandShowsPrivacy) private var showsPrivacy = true
     @AppStorage(AppSettings.islandShowsVolume) private var showsVolume = false
+    /// 손쉬운 사용 권한 (허용하면 줄이 바로 사라지게 2초마다 다시 봄)
+    @State private var trusted = AXIsProcessTrusted()
+    /// 노치 없는 화면에 뜬 섬만 앱 메뉴와 겹칠 수 있음
+    private var islandOnPlainScreen: Bool {
+        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else { return false }
+        return !IslandMetrics.current(for: screen).hasNotch
+    }
 
     var body: some View {
         KPage(title: String(localized: "Island"), subtitle: String(localized: "The island lives where the notch is and widens when something needs you.")) {
             KCard {
                 KToggleRow(title: String(localized: "Show the island"), isOn: $islandEnabled)
+                if islandEnabled, islandOnPlainScreen, !trusted {
+                    KDivider()
+                    KRow(title: String(localized: "Hide the island over long app menus"),
+                         detail: String(localized: "In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac.")) {
+                        KButton(title: String(localized: "Allow"), symbol: "lock.open") { Self.requestAccessibility() }
+                    }
+                }
                 if islandEnabled {
                     KDivider()
                     IslandModePicker(selection: $islandMode)
@@ -367,6 +477,20 @@ struct IslandPane: View {
                     .foregroundStyle(KongiTheme.secondary)
             }
         }
+        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in trusted = AXIsProcessTrusted() }
+    }
+
+    /// 목록에 켜져 보여도 예전 빌드의 기록이면 듣지 않아서, Kongi의 기록만 지우고 새로 묻고(macOS 창) 그 설정 화면을 엽니다.
+    static func requestAccessibility() {
+        if let id = Bundle.main.bundleIdentifier {
+            let reset = Process()
+            reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            reset.arguments = ["reset", "Accessibility", id]
+            try? reset.run()
+            reset.waitUntilExit()
+        }
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        PhoneBanners.openAccessibilitySettings()
     }
 }
 
@@ -413,6 +537,82 @@ struct IslandModePicker: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(IslandPressStyle())
+            }
+        }
+    }
+}
+
+// MARK: - Codex
+
+/// Codex 확장을 설치하면 생기는 탭: Claude Code 탭처럼 맨 위에 연결 상태, 그 아래 사용량·승인·메뉴 막대.
+struct CodexPane: View {
+    @ObservedObject var store: ExtensionStore
+    @ObservedObject private var tasks = AppServices.shared.tasks
+    @AppStorage(AppSettings.codexApprovalsInIsland) private var codexApprovals = false
+    @AppStorage(AppSettings.menuBarCodex) private var showCodex = true
+
+    private func widget(_ id: String) -> TaskBoard.Widget? { tasks.widgets.first { $0.id == id } }
+
+    var body: some View {
+        KPage(title: "Codex", subtitle: String(localized: "Shows what Codex is doing in the island, like Claude Code, with your Codex limits.")) {
+            if let item = store.codex {
+                statusCard(item)
+            }
+            let limits = ["codex-5h", "codex-week"].compactMap(widget)
+            if !limits.isEmpty {
+                KLabel(String(localized: "Usage"))
+                KCard(padding: 6) {
+                    ForEach(Array(limits.enumerated()), id: \.element.id) { index, item in
+                        if index > 0 { KDivider() }
+                        WidgetRow(widget: item)
+                    }
+                }
+            }
+            KLabel(String(localized: "Approvals"))
+            KCard {
+                KToggleRow(title: String(localized: "Answer Codex approvals in the island"),
+                           detail: String(localized: "When off, Codex handles approvals itself and never waits for Kongi."),
+                           isOn: $codexApprovals)
+            }
+            KLabel(String(localized: "Menu bar"))
+            KCard {
+                KToggleRow(title: String(localized: "Show Codex usage"),
+                           detail: String(localized: "Shows your Codex limits next to Claude's."), isOn: $showCodex)
+            }
+        }
+    }
+
+    /// 연결 상태 한 줄: 꺼짐 / 로그인 필요 / 승인 필요 / 연결됨 (확장이 올린 위젯으로 판단)
+    private func statusCard(_ item: ExtensionStore.Installed) -> some View {
+        let enabled = store.isEnabled(item)
+        let login = widget("codex-login")
+        let trust = widget("codex-trust")
+        let (symbol, color, title, detail): (String, Color, String, String?) =
+            !enabled ? ("circle.dashed", KongiTheme.muted, String(localized: "Codex is off"), nil)
+            : login != nil ? ("person.crop.circle.badge.exclamationmark", KongiTheme.orange, String(localized: "Sign in to Codex"),
+                              String(localized: "Sign in with your ChatGPT account to see your Codex limits."))
+            : trust != nil ? ("exclamationmark.shield.fill", KongiTheme.orange, String(localized: "Approve Kongi in Codex"),
+                              String(localized: "Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island."))
+            : ("checkmark.circle.fill", KongiTheme.green, String(localized: "Connected to Codex"), nil)
+        return KCard {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(color)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: title).font(.system(size: 14, weight: .semibold))
+                    if let detail {
+                        Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(KongiTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 8)
+                if enabled, let url = (login ?? trust)?.url {
+                    KButton(title: login != nil ? String(localized: "Sign in") : String(localized: "See how"), style: .primary) {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                KButton(title: enabled ? String(localized: "Turn off") : String(localized: "Turn on"), style: enabled ? .secondary : .primary) {
+                    store.setEnabled(item, !enabled)
+                }
             }
         }
     }
@@ -486,6 +686,7 @@ struct ClaudeCodePane: View {
             }
         }
         .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: HookInstaller.changed)) { _ in refresh() }
         .onChange(of: historyDays) { _ in
             AppServices.shared.agents.applyRetention()
             AppServices.shared.agents.saveHistory()

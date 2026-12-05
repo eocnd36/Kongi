@@ -6,7 +6,6 @@
     <string name="link_title">Conectado a %1$s</string>
     <string name="link_waiting">Procurando %1$s nesta Wi-Fi…</string>
     <string name="allow_tool">Permitir %1$s?</string>
-    <string name="needs_you">%1$s: precisa de você</string>
     <string name="question">O Claude tem uma pergunta</string>
     <string name="allow">Permitir</string>
     <string name="deny">Negar</string>
@@ -41,6 +40,8 @@
     <string name="sent_resumed">A conversa tinha terminado, então continua em segundo plano</string>
     <string name="continue_after_reset">Continuar quando o limite for reiniciado</string>
     <string name="continue_scheduled">Vai continuar quando o limite for reiniciado</string>
+    <string name="continue_now">Continuar agora</string>
+    <string name="continue_sent">Enviado “Continue de onde parou.”</string>
     <string name="settings">Ajustes</string>
     <string name="this_phone">Este celular</string>
     <string name="connected_mac">Mac conectado</string>
@@ -100,4 +101,5 @@
     <string name="continue_answers">Continuar</string>
     <string name="skip">Pular</string>
     <string name="cancel">Cancelar</string>
+    <string name="more_choices">Mais</string>
 </resources>

@@ -16,6 +16,7 @@ enum DebugSnapshot {
             let directory = URL(fileURLWithPath: args[index + 1], isDirectory: true)
             Task { @MainActor in
                 try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                AppServices.shared.extensions.reload()  // 설치된 확장에 따라 생기는 탭(Codex)도 찍히게
                 for pane in SettingsWindow.Pane.allCases {
                     SettingsWindow.show(pane)
                     try? await Task.sleep(nanoseconds: 900_000_000)

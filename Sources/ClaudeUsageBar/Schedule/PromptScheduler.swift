@@ -72,6 +72,70 @@ final class PromptScheduler: ObservableObject {
         return prompt
     }
 
+    /// 한도로 끊긴 대화를 지금 바로 이어 갑니다 (채팅 입력 없이). 잡혀 있던 초기화 예약이 있으면 그것을 지금 보냅니다.
+    func continueNow(session: AgentSession) {
+        let prompt = pendingContinue(sessionId: session.id) ?? scheduleContinue(session: session, trigger: .sessionReset)
+        run(prompt, manual: false)
+    }
+
+    /// 쉬고 있는 대화이고 한도(5시간·주간)에 모두 여유가 있어 지금 이어 갈 수 있는지 (한도에 닿았으면 초기화 뒤로 예약)
+    func canContinueNow(_ session: AgentSession) -> Bool {
+        // 끝난(지난) 대화도 `claude --resume`으로 뒤에서 이어 갑니다.
+        // 백그라운드 작업만 기다리는 대화도 Claude는 쉬고 있어 바로 말을 받습니다.
+        guard [.waitingForInput, .done, .ended, .running(AgentStore.waitingForBackground)].contains(session.state) else { return false }
+        return limitTrigger == nil
+    }
+
+    /// 한도가 다 찼으면 어느 초기화를 기다려야 하는지 (주간이 찼으면 주간), 여유가 있으면 nil.
+    /// 사용량을 아직 다시 못 받아 왔어도 초기화 시각이 지났으면 풀린 것으로 봅니다.
+    var limitTrigger: ScheduledPrompt.Trigger? {
+        let reached = (usage.snapshot?.limits ?? []).filter { $0.percent >= 99 && ($0.resetsAt ?? .distantFuture) > Date() }
+        if reached.isEmpty { return nil }
+        // shortcut: Opus/Sonnet 주간 한도도 전체 주간 초기화를 기다림, 따로 초기화되는 일이 잦으면 종류별로 나눔
+        return reached.contains { $0.kind != .session } ? .weeklyReset : .sessionReset
+    }
+
+    /// 한도가 다 찼을 때 보낸 말: 이 대화의 초기화 예약에 붙여 두었다가 초기화 직후 보냅니다.
+    func scheduleAfterReset(_ text: String, session: AgentSession, trigger: ScheduledPrompt.Trigger) {
+        if var pending = pendingContinue(sessionId: session.id) {
+            pending.prompt += "\n\n" + text
+            if pending.trigger != .weeklyReset { pending.trigger = trigger }
+            pending.resetAt = nil
+            save(pending)
+            return
+        }
+        save(ScheduledPrompt(
+            projectPath: session.cwd, prompt: text, trigger: trigger,
+            continueConversation: true, permission: .acceptEdits,
+            sessionId: session.id, sessionContext: session.context
+        ))
+    }
+
+    /// 대화가 한도로 다시 끊겼을 때: '끝날 때까지 계속'이면 이 대화에서 이미 보낸 이어서 하기를 다음 초기화에 다시 잡습니다.
+    /// 그 뒤에 작업이 한 번이라도 끝났으면(doneAt) 새 작업이므로 다시 잡지 않습니다.
+    func limitStopped(session: AgentSession) {
+        let continueText = String(localized: "Continue where you left off.")
+        guard UserDefaults.standard.bool(forKey: AppSettings.continueUntilDone),
+              pendingContinue(sessionId: session.id) == nil,
+              // 이어서 하기 예약만 (보낸 메시지·직접 만든 예약을 다시 보내면 안 됨)
+              var last = prompts.last(where: {
+                  $0.sessionId == session.id && $0.finished && $0.prompt == continueText && $0.trigger == .sessionReset
+              }),
+              let ran = last.lastRunAt, ran > (session.doneAt ?? .distantPast) else { return }
+        last.finished = false
+        last.enabled = true
+        last.resetAt = nil
+        save(last)
+    }
+
+    /// Kongi가 지금 뒤에서(`claude -p`) 실행 중인 대화인지. 끝나면 '예약 프롬프트 끝남'으로 알립니다.
+    func isRunning(_ session: AgentSession) -> Bool {
+        prompts.contains { prompt in
+            running.contains(prompt.id) && (prompt.sessionId == session.id
+                || (prompt.projectPath == session.cwd && (prompt.sessionId == nil || session.context.entrypoint == "sdk-cli")))
+        }
+    }
+
     func pendingContinue(sessionId: String) -> ScheduledPrompt? {
         prompts.first { $0.sessionId == sessionId && !$0.finished && $0.enabled }
     }
@@ -126,7 +190,7 @@ final class PromptScheduler: ObservableObject {
         // 진행 중인 대화에 이어서: 멈춘 대화를 직접 깨우고(VS Code 포함), 안 되면 그 터미널에 입력합니다.
         let agents = AppServices.shared.agents
         let target = prompt.sessionId ?? (prompt.continueConversation ? agents.resumableSession(in: prompt.projectPath)?.id : nil)
-        if let target, agents.wake(target, with: Self.wakeMessage(prompt.prompt)) {
+        if let target, agents.wake(target, with: Self.wakeMessage(prompt)) {
             log.notice("Woke the conversation with the scheduled prompt")
             finish(prompt.id, outcome: .succeeded(summary: String(localized: "Sent to the conversation.")))
             return
@@ -139,6 +203,9 @@ final class PromptScheduler: ObservableObject {
             if TerminalJumper.send(prompt.prompt, to: live.context) {
                 log.notice("Sent scheduled prompt to the terminal session")
                 finish(prompt.id, outcome: .succeeded(summary: String(localized: "Sent to the conversation in the terminal.")))
+            } else if live.state == .waitingForInput || live.state == .done {
+                // 멈춰 있는데 깨울 도우미가 없으면 줄 세워 둬도 직접 입력하기 전엔 전달되지 않습니다.
+                finish(prompt.id, outcome: .failed(message: String(localized: "Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again.")))
             } else if agents.canQueue(for: live.id) {
                 agents.enqueue(prompt.prompt, for: live.id)
                 finish(prompt.id, outcome: .succeeded(summary: String(localized: "Claude is still working, so it's sent when the conversation pauses.")))
@@ -188,8 +255,14 @@ final class PromptScheduler: ObservableObject {
     }
 
     /// 깨운 대화에서 모델이 보는 말. 사용자가 예약한 메시지임을 알려 줍니다.
-    static func wakeMessage(_ prompt: String) -> String {
-        "Message from the user, scheduled with Kongi to send after the usage limit reset:\n\n" + prompt
+    static func wakeMessage(_ prompt: ScheduledPrompt) -> String {
+        // 이어서 하기: 새 요청이 아니라 끊긴 같은 작업을 마저 하도록 (원래 요청·합의한 내용 그대로)
+        if prompt.prompt == String(localized: "Continue where you left off.") {
+            return "Kongi (on the user's behalf): your previous turn stopped at the usage limit before the task was finished. "
+                + "This is not a new request. Resume the same task exactly where it stopped, keeping the user's original request "
+                + "and everything already decided in this conversation. Don't start over, redo finished steps, or add new work."
+        }
+        return "Message from the user, scheduled with Kongi to send after the usage limit reset:\n\n" + prompt.prompt
     }
 
     private func finish(_ id: UUID, outcome: ScheduledPrompt.Outcome) {

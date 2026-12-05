@@ -278,11 +278,8 @@ struct EventCompact: View {
             HStack(spacing: 0) {
                 HStack(spacing: 6) {
                     icon
-                    Text(verbatim: title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 0)
+                    // 길면 잠시 뒤 흘러가며 전체를 보여 줍니다 (음악 제목과 같은 방식)
+                    MarqueeText(text: title, size: 11)
                 }
                 .padding(.leading, 10)
                 .frame(width: IslandMetrics.eventWing)
@@ -313,11 +310,8 @@ struct EventCompact: View {
         } else {
             HStack(spacing: 8) {
                 icon
-                Text(verbatim: title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Spacer(minLength: 4)
+                // 길면 잠시 뒤 흘러가며 전체를 보여 줍니다 (음악 제목과 같은 방식)
+                MarqueeText(text: title, size: 11)
                 // 오른쪽 끝은 줄이지 않고, 모자라면 제목을 줄입니다.
                 trailing
                     .fixedSize()

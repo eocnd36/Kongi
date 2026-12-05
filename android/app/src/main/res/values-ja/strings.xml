@@ -6,7 +6,6 @@
     <string name="link_title">%1$sに接続中</string>
     <string name="link_waiting">このWi-Fiで%1$sを探しています…</string>
     <string name="allow_tool">%1$sを許可しますか？</string>
-    <string name="needs_you">%1$s：対応が必要です</string>
     <string name="question">Claudeから質問があります</string>
     <string name="allow">許可</string>
     <string name="deny">拒否</string>
@@ -41,6 +40,8 @@
     <string name="sent_resumed">会話が終わっていたため、バックグラウンドで続けます</string>
     <string name="continue_after_reset">上限がリセットされたら続ける</string>
     <string name="continue_scheduled">上限がリセットされたら続けます</string>
+    <string name="continue_now">今すぐ続ける</string>
+    <string name="continue_sent">「中断したところから続けてください。」を送りました</string>
     <string name="settings">設定</string>
     <string name="this_phone">このスマートフォン</string>
     <string name="connected_mac">接続中のMac</string>
@@ -100,4 +101,5 @@
     <string name="continue_answers">続ける</string>
     <string name="skip">スキップ</string>
     <string name="cancel">キャンセル</string>
+    <string name="more_choices">その他</string>
 </resources>

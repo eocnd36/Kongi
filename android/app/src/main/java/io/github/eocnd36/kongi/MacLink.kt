@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicReference
  * 화면(MainActivity)이나 백그라운드 연결(LinkService)이 붙잡고 있는 동안만 스트림을 엽니다.
  * Mac의 IP가 바뀌면 Bonjour(_kongi._tcp)로 다시 찾습니다.
  */
+@android.annotation.SuppressLint("StaticFieldLeak") // 앱 전역 Context만 담음 (아래 app)
 object MacLink {
     interface Listener {
         fun onState(json: String)
@@ -31,6 +32,8 @@ object MacLink {
         fun onNotice(title: String, body: String)
     }
 
+    // 앱 전역 Context(applicationContext)만 담으므로 화면이 새지 않습니다.
+    @android.annotation.SuppressLint("StaticFieldLeak")
     private lateinit var app: Context
     private val main = Handler(Looper.getMainLooper())
     private val rpcPool = Executors.newFixedThreadPool(3)

@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Kongi</string>
+    <string name="app_name" translatable="false">Kongi</string>
     <string name="channel_requests">Approvals and questions</string>
     <string name="channel_alerts">Claude Code and usage</string>
     <string name="channel_link">Background connection</string>
     <string name="link_title">Connected to %1$s</string>
     <string name="link_waiting">Looking for %1$s on this Wi-Fi…</string>
     <string name="allow_tool">Allow %1$s?</string>
-    <string name="needs_you">%1$s: needs you</string>
     <string name="question">Claude has a question</string>
     <string name="allow">Allow</string>
     <string name="deny">Deny</string>
@@ -44,6 +43,8 @@
     <string name="sent_resumed">The conversation had ended, so it continues in the background</string>
     <string name="continue_after_reset">Continue after the limit resets</string>
     <string name="continue_scheduled">Will continue after the limit resets</string>
+    <string name="continue_now">Continue now</string>
+    <string name="continue_sent">Sent “Continue where you left off.”</string>
     <string name="settings">Settings</string>
     <string name="this_phone">This phone</string>
     <string name="connected_mac">Connected Mac</string>
@@ -103,4 +104,5 @@
     <string name="continue_answers">Continue</string>
     <string name="skip">Skip</string>
     <string name="cancel">Cancel</string>
+    <string name="more_choices">More</string>
 </resources>

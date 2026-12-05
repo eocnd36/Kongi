@@ -1,7 +1,7 @@
 {
   "name": "Prompt upgrade",
-  "description": "Turn a rough request into a clear prompt with Claude Code. Pick a project to continue its work, attach images or files, and answer a few questions when something's missing. Copy it or send it straight to a conversation.",
-  "version": "1.3",
+  "description": "Turn a rough request into a clear prompt with Claude Code. Pick a project to continue its work, attach images or files, and answer a few questions when something's missing. Copy it or send it straight to a conversation. Or ask a question about the project on the side, without interrupting the conversation.",
+  "version": "1.6",
   "actions": [
     {
       "id": "upgrade",
@@ -96,13 +96,147 @@
             {
               "id": "fable",
               "title": "Fable 5.2"
+            },
+            {
+              "id": "codex",
+              "title": "Codex",
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "level",
+          "title": {
+            "en": "Result",
+            "ko": "결과 수준",
+            "ja": "仕上がり",
+            "zh-Hans": "结果",
+            "zh-Hant": "結果",
+            "es": "Resultado",
+            "fr": "Résultat",
+            "de": "Ergebnis",
+            "it": "Risultato",
+            "pt-BR": "Resultado",
+            "ru": "Результат"
+          },
+          "choices": [
+            {
+              "id": "best",
+              "title": {
+                "en": "Aim for the best",
+                "ko": "최고 결과 노리기",
+                "ja": "最高の仕上がりを狙う",
+                "zh-Hans": "追求最佳",
+                "zh-Hant": "追求最佳",
+                "es": "Apuntar a lo mejor",
+                "fr": "Viser le meilleur",
+                "de": "Das Beste anstreben",
+                "it": "Punta al meglio",
+                "pt-BR": "Buscar o melhor",
+                "ru": "Максимум качества"
+              }
+            },
+            {
+              "id": "faithful",
+              "title": {
+                "en": "Just tidy it up",
+                "ko": "다듬기만",
+                "ja": "整えるだけ",
+                "zh-Hans": "只整理",
+                "zh-Hant": "只整理",
+                "es": "Solo pulir",
+                "fr": "Juste clarifier",
+                "de": "Nur aufräumen",
+                "it": "Solo riordinare",
+                "pt-BR": "Só organizar",
+                "ru": "Только привести в порядок"
+              }
+            },
+            {
+              "id": "spec",
+              "more": true,
+              "title": {
+                "en": "Spec first",
+                "ko": "스펙부터",
+                "ja": "仕様から",
+                "zh-Hans": "先写规格",
+                "zh-Hant": "先寫規格",
+                "es": "Primero la especificación",
+                "fr": "D'abord le cahier des charges",
+                "de": "Erst die Spezifikation",
+                "it": "Prima le specifiche",
+                "pt-BR": "Primeiro a especificação",
+                "ru": "Сначала спецификация"
+              }
             }
           ]
         }
       ]
+    },
+    {
+      "id": "ask",
+      "title": {
+        "en": "Ask a question",
+        "ko": "질문하기",
+        "ja": "質問する",
+        "zh-Hans": "提问",
+        "zh-Hant": "提問",
+        "es": "Hacer una pregunta",
+        "fr": "Poser une question",
+        "de": "Frage stellen",
+        "it": "Fai una domanda",
+        "pt-BR": "Fazer uma pergunta",
+        "ru": "Задать вопрос"
+      },
+      "placeholder": {
+        "en": "Ask about the project or the work in progress. Nothing is sent to the conversation…",
+        "ko": "프로젝트나 진행 중인 작업에 대해 물어보세요. 작업 중인 대화에는 아무것도 보내지 않아요…",
+        "ja": "プロジェクトや進行中の作業について質問してください。作業中の会話には何も送りません…",
+        "zh-Hans": "询问项目或进行中的工作。不会向正在进行的对话发送任何内容…",
+        "zh-Hant": "詢問專案或進行中的工作。不會向進行中的對話傳送任何內容…",
+        "es": "Pregunta sobre el proyecto o el trabajo en curso. No se envía nada a la conversación…",
+        "fr": "Posez une question sur le projet ou le travail en cours. Rien n'est envoyé à la conversation…",
+        "de": "Frag zum Projekt oder zur laufenden Arbeit. In die Unterhaltung wird nichts gesendet …",
+        "it": "Chiedi del progetto o del lavoro in corso. Nella conversazione non viene inviato nulla…",
+        "pt-BR": "Pergunte sobre o projeto ou o trabalho em andamento. Nada é enviado para a conversa…",
+        "ru": "Спросите о проекте или текущей работе. В разговор ничего не отправляется…"
+      },
+      "run": "upgrade.sh",
+      "choiceTitle": {
+        "en": "Answer with",
+        "ko": "답할 모델",
+        "ja": "回答するモデル",
+        "zh-Hans": "回答模型",
+        "zh-Hant": "回答模型",
+        "es": "Responder con",
+        "fr": "Répondre avec",
+        "de": "Antworten mit",
+        "it": "Rispondi con",
+        "pt-BR": "Responder com",
+        "ru": "Отвечать с помощью"
+      },
+      "choices": [
+        {
+          "id": "haiku",
+          "title": "Haiku 5.5"
+        },
+        {
+          "id": "sonnet",
+          "title": "Sonnet 5.5"
+        },
+        {
+          "id": "opus",
+          "title": "Opus 5.5"
+        }
+      ],
+      "timeout": 300,
+      "context": [
+        "project",
+        "files"
+      ]
     }
   ],
-  "minKongi": "2.2.3",
+  "minKongi": "2.3.0",
   "permissions": [
     "claude",
     "files-read"

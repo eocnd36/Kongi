@@ -4,7 +4,7 @@
     "description": "Turn a rough request into a clear prompt with Claude Code. Pick a project to continue its work, attach images or files, and answer a few questions when something's missing. Copy it or send it straight to a conversation.",
     "source": "eocnd36/Kongi/extensions/prompt-upgrade",
     "author": "Kongi",
-    "version": "1.3",
+    "version": "1.6",
     "versions": [
       {
         "version": "1.1",
@@ -44,7 +44,12 @@
           "it": "Scrive per il modello che userai (Haiku, Sonnet, Opus o Fable) secondo le guide di Anthropic, trasforma una descrizione della tua situazione in un prompt, mostra il modello che l’ha davvero scritto e riusa un riepilogo del progetto per andare più veloce.",
           "pt-BR": "Escreve para o modelo que você vai usar (Haiku, Sonnet, Opus ou Fable) seguindo os guias da Anthropic, transforma uma descrição da sua situação em prompt, mostra o modelo que realmente escreveu e reutiliza um resumo do projeto para ficar mais rápido.",
           "ru": "Пишет для модели, которую вы будете использовать (Haiku, Sonnet, Opus или Fable), по руководствам Anthropic, превращает описание ситуации в промпт, показывает модель, которая действительно писала, и повторно использует краткое описание проекта, чтобы было быстрее."
-        }
+        },
+        "ref": "ff9b88762bc55f1795d2d63bb7847be139a7e55a"
+      },
+      {
+        "version": "1.6",
+        "minKongi": "2.3.0"
       }
     ],
     "localized": {
@@ -158,11 +163,16 @@
     "description": "Use Codex like Claude Code in Kongi: sessions and approvals in the island, and your Codex limits in the menu bar.",
     "source": "eocnd36/Kongi/extensions/codex",
     "author": "Kongi",
-    "version": "2.1",
+    "version": "2.2",
     "versions": [
       {
         "version": "2.1",
-        "minKongi": "2.1.0"
+        "minKongi": "2.1.0",
+        "ref": "ff9b88762bc55f1795d2d63bb7847be139a7e55a"
+      },
+      {
+        "version": "2.2",
+        "minKongi": "2.2.3"
       }
     ],
     "localized": {

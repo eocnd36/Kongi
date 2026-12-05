@@ -41,11 +41,15 @@ struct ExtensionActionPanel: View {
     @ObservedObject var model: IslandModel
     let ref: ExtensionStore.ActionRef
     @EnvironmentObject private var agents: AgentStore
+    @ObservedObject private var store = AppServices.shared.extensions
     @State private var input = ""
     @State private var choice = ""
+    /// 더 둔 선택지 줄 (줄 id → 고른 보기)
+    @State private var extra: [String: String] = [:]
     @State private var running = false
     @State private var result: (text: String, failed: Bool)?
     @State private var note: String?
+    @State private var copied = false
     /// 확장이 결과와 함께 보낸 메모 (예: 실제로 쓴 모델)
     @State private var resultNote: String?
     /// 고른 대화 (프로젝트 맥락). nil이면 프로젝트 없이
@@ -87,29 +91,39 @@ struct ExtensionActionPanel: View {
             }
 
             if let choices = ref.action.choices, !choices.isEmpty {
-                HStack(spacing: 4) {
-                    if let title = ref.action.choiceTitle {
-                        Text(verbatim: title.text(language)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
-                    }
-                    ForEach(choices, id: \.id) { item in
-                        IslandSegment(title: item.title.text(language), selected: choice == item.id, namespace: segments) {
-                            choice = item.id
-                            UserDefaults.standard.set(item.id, forKey: choiceKey)
-                            // 입력이 필요 없는 일은 고르면 바로 실행 (예: 저장공간 → 정리하기)
-                            if !ref.action.takesInput, !running { start() }
-                        }
-                    }
+                ChoiceRow(title: ref.action.choiceTitle?.text(language), choices: choices, language: language, selected: choice) { id in
+                    choice = id
+                    UserDefaults.standard.set(id, forKey: choiceKey)
+                    // 입력이 필요 없는 일은 고르면 바로 실행
+                    if !ref.action.takesInput, !running { start() }
+                }
+            }
+
+            // 줄마다 따로 (같은 강조 애니메이션을 두 줄이 함께 쓰면 선택 표시가 꼬였음)
+            ForEach(ref.action.choiceGroups ?? [], id: \.id) { group in
+                ChoiceRow(title: group.title?.text(language), choices: group.choices, language: language, selected: extra[group.id] ?? "") { id in
+                    extra[group.id] = id
+                    UserDefaults.standard.set(id, forKey: choiceKey + "." + group.id)
                 }
             }
 
             if ref.action.wantsProject || ref.action.wantsFiles { contextRow }
 
             if ref.action.takesInput {
-            TextField(ref.action.placeholder?.text(language) ?? "", text: $input, axis: .vertical)
-                .textFieldStyle(.plain)
+            // TextField는 Return을 '입력 끝'으로 써서 줄바꿈이 안 됨 → 여러 줄 편집기
+            TextEditor(text: $input)
                 .font(.system(size: 12))
-                .lineLimit(3...8)
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 50, maxHeight: 130)
+                .fixedSize(horizontal: false, vertical: true)
                 .focused($focused)
+                .overlay(alignment: .topLeading) {
+                    if input.isEmpty {
+                        Text(verbatim: ref.action.placeholder?.text(language) ?? "")
+                            .font(.system(size: 12)).foregroundStyle(.white.opacity(0.35))
+                            .padding(.leading, 5).allowsHitTesting(false)
+                    }
+                }
                 .padding(10)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(focused ? 0.12 : 0.08)))
                 // 입력하는 동안 섬이 접히지 않게
@@ -130,19 +144,41 @@ struct ExtensionActionPanel: View {
                             .disabled(ref.action.takesInput && input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && files.isEmpty)
                     }
                     Spacer()
+                    // 전에 보낸 입력 (이 Mac에만 저장, 최근 20개)
+                    let history = store.history(for: ref)
+                    if ref.action.takesInput, !history.isEmpty {
+                        Menu {
+                            ForEach(history, id: \.self) { text in
+                                Button(String(text.replacingOccurrences(of: "\n", with: " ").prefix(60))) { input = text }
+                            }
+                            Divider()
+                            Button(String(localized: "Clear history"), role: .destructive) { store.clearHistory(for: ref) }
+                        } label: {
+                            Label(String(localized: "Recent"), systemImage: "clock.arrow.circlepath").font(.system(size: 11, weight: .medium))
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                    }
                 }
             }
 
             if let result, questions.isEmpty { resultView(result) }
         }
+        .onDisappear { saveDraft() }
         .onAppear {
             // Finder에서 파일을 끌어오느라 마우스가 섬 밖으로 나가도 접히지 않게 고정합니다 (닫기 버튼으로 닫음).
             model.holdOpen()
+            restoreDraft()
             let saved = UserDefaults.standard.string(forKey: choiceKey)
             let choices = ref.action.choices ?? []
             choice = choices.contains { $0.id == saved } ? saved ?? "" : choices.first?.id ?? ""
+            for group in ref.action.choiceGroups ?? [] where extra[group.id] == nil {
+                let saved = UserDefaults.standard.string(forKey: choiceKey + "." + group.id)
+                extra[group.id] = group.choices.contains { $0.id == saved } ? saved : group.choices.first?.id
+            }
             // 입력이 필요 없는 일(상태 보기)은 열자마자 실행
             if !ref.action.takesInput, result == nil, !running { start() }
+            if !ref.action.takesInput { return }
             // 프로젝트는 지금 일하는(또는 고정한) 대화부터
             if ref.action.wantsProject, sessionId == nil {
                 sessionId = (agents.activeSessions.first { $0.state.isBusy } ?? agents.activeSessions.first)?.id
@@ -280,10 +316,10 @@ struct ExtensionActionPanel: View {
         }
         if !result.failed {
             HStack(spacing: 8) {
-                IslandTextButton(title: String(localized: "Copy"), symbol: "doc.on.doc") {
+                IslandTextButton(title: copied ? String(localized: "Copied") : String(localized: "Copy"), symbol: copied ? "checkmark" : "doc.on.doc") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(result.text, forType: .string)
-                    note = String(localized: "Copied")
+                    copied = true
                 }
                 let sessions = agents.activeSessions
                 if !sessions.isEmpty {
@@ -310,7 +346,33 @@ struct ExtensionActionPanel: View {
     /// 새로 실행: 앞서 받은 답은 비웁니다.
     private func start() {
         answered = []
+        store.remember(input, for: ref)
         execute(skip: false)
+    }
+
+    // MARK: 쓰던 것 (섬이 접혀도 10분 동안 그대로)
+
+    private func saveDraft() {
+        store.drafts[ref.id] = .init(input: input, choice: choice, extra: extra, sessionId: sessionId,
+                                     result: result, resultNote: resultNote, questions: questions, answers: drafts, answered: answered, savedAt: Date())
+    }
+
+    private func restoreDraft() {
+        guard let draft = store.drafts[ref.id], Date().timeIntervalSince(draft.savedAt) < ExtensionStore.draftLifetime else {
+            // 없거나 10분이 지났으면 새로 시작 (첨부도 함께 비움)
+            store.drafts[ref.id] = nil
+            files = []
+            return
+        }
+        input = draft.input
+        if !draft.choice.isEmpty { choice = draft.choice }
+        extra.merge(draft.extra) { _, saved in saved }
+        sessionId = draft.sessionId ?? sessionId
+        result = draft.result
+        resultNote = draft.resultNote
+        questions = draft.questions
+        drafts = draft.answers
+        answered = draft.answered
     }
 
     private func answerAndContinue() {
@@ -326,8 +388,9 @@ struct ExtensionActionPanel: View {
         let context = makeContext(skip: skip)
         running = true
         note = nil
+        copied = false
         Task {
-            let output = await AppServices.shared.extensions.perform(ref, input: text, choice: choice.isEmpty ? nil : choice, context: context)
+            let output = await AppServices.shared.extensions.perform(ref, input: text, choice: choice.isEmpty ? nil : choice, extra: extra, context: context)
             running = false
             resultNote = nil
             switch output.failed ? .text(output.text) : ActionOutput.parse(output.text) {
@@ -355,7 +418,40 @@ struct ExtensionActionPanel: View {
         case .sent: note = String(localized: "Sent")
         case .queued: note = String(localized: "Sends when Claude pauses")
         case .resumed: note = String(localized: "Continuing in the background")
+        case .scheduled: note = String(localized: "Usage limit reached — sends right after it resets")
+        case .agentIdle: note = String(localized: "Codex takes messages from here only while it's working. Type in Codex for now.")
         case .needsUpdate, .failed: note = String(localized: "Couldn't send")
+        }
+    }
+}
+
+/// 선택지 한 줄: 제목은 위에, 보기는 아래에. 줄마다 강조 애니메이션을 따로 둡니다.
+private struct ChoiceRow: View {
+    let title: String?
+    let choices: [ExtensionManifest.Action.Choice]
+    let language: String
+    let selected: String
+    let pick: (String) -> Void
+    @Namespace private var segments
+    @State private var showMore = false
+
+    var body: some View {
+        // 숨긴 선택지는 "…"를 누르거나 이미 그중 하나를 골라 둔 경우에만 보입니다.
+        let expanded = showMore || choices.contains { $0.more == true && $0.id == selected }
+        let visible = choices.filter { expanded || $0.more != true }
+        VStack(alignment: .leading, spacing: 4) {
+            if let title, !title.isEmpty {
+                Text(verbatim: title).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+            }
+            HStack(spacing: 4) {
+                ForEach(visible, id: \.id) { item in
+                    IslandSegment(title: item.title.text(language), selected: selected == item.id, namespace: segments) { pick(item.id) }
+                }
+                if !expanded, visible.count < choices.count {
+                    IslandSegment(title: "…", selected: false, namespace: segments) { withAnimation(.snappy) { showMore = true } }
+                        .help(Text("More"))
+                }
+            }
         }
     }
 }

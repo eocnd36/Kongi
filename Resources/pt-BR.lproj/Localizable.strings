@@ -517,7 +517,6 @@
 /* Updates and Codex */
 "Important fixes" = "Correções importantes";
 "Show Codex usage" = "Mostrar uso do Codex";
-"Adds your Codex 5-hour limit from the Codex extension." = "Adiciona seu limite de 5 horas do Codex pela extensão do Codex.";
 
 /* Feedback and extension updates */
 "Send feedback" = "Enviar feedback";
@@ -592,3 +591,45 @@
 /* Session summary */
 "Show all" = "Ver tudo";
 "Show less" = "Ver menos";
+
+/* Notices */
+"Recent notices %lld" = "Avisos recentes %lld";
+
+/* Extension actions */
+"Recent" = "Recentes";
+"Clear history" = "Limpar histórico";
+
+/* Continue after limit */
+"Continue now" = "Continuar agora";
+"Your usage limits have room. Send “Continue where you left off.” to this conversation now, without typing." = "Seus limites de uso têm folga. Envie agora “Continue de onde parou.” para esta conversa, sem digitar.";
+"After a reset, continue" = "Após o reinício, continuar";
+"Once" = "Uma vez";
+"Until the work is done" = "Até terminar o trabalho";
+"When a conversation you continued hits the limit again, Kongi schedules another continue for the next reset, until Claude finishes." = "Se uma conversa continuada atingir o limite de novo, o Kongi agenda outra continuação para o próximo reinício, até o Claude terminar.";
+"Kongi can't reach this conversation right now. Close and reopen it once (or send any message), then try again." = "O Kongi não consegue alcançar esta conversa agora. Feche e abra de novo uma vez (ou envie qualquer mensagem) e tente outra vez.";
+"More" = "Mais";
+"%@ is working — sends when it finishes" = "%@ está trabalhando — envia quando terminar";
+"Codex takes messages from here only while it's working. Type in Codex for now." = "O Codex só recebe mensagens daqui enquanto está trabalhando. Por enquanto, digite no Codex.";
+"%@ wants to use %@." = "%1$@ quer usar %2$@.";
+"Shows what Codex is doing in the island, like Claude Code, with your Codex limits." = "Mostra na ilha o que o Codex está fazendo, como no Claude Code, junto com seus limites do Codex.";
+"Answer Codex approvals in the island" = "Responder também às aprovações do Codex na ilha";
+"Approve Kongi in Codex" = "Aprove o Kongi no Codex";
+"Codex is off" = "O Codex está desligado";
+"Codex runs Kongi only after you approve it once. Until then, Codex work doesn't show up in the island." = "O Codex só executa o Kongi depois que você aprova uma vez. Até lá, o trabalho do Codex não aparece na ilha.";
+"Connected to Codex" = "Conectado ao Codex";
+"See how" = "Ver como";
+"Shows your Codex limits next to Claude's." = "Mostra seus limites do Codex ao lado dos do Claude.";
+"Sign in" = "Entrar";
+"Sign in to Codex" = "Entre no Codex";
+"Sign in with your ChatGPT account to see your Codex limits." = "Entre com sua conta do ChatGPT para ver seus limites do Codex.";
+"Turn off" = "Desligar";
+"Turn on" = "Ligar";
+"When off, Codex handles approvals itself and never waits for Kongi." = "Desligado, o Codex cuida das aprovações sozinho e nunca espera o Kongi.";
+
+"Long conversation (about %@ tokens): after an hour or more its cache has expired, so continuing re-reads all of it and uses more of your limit." = "Conversa longa (cerca de %@ tokens): depois de uma hora ou mais o cache expirou, então continuar relê tudo e usa mais do seu limite.";
+"Compacting the conversation" = "Compactando a conversa";
+"How Claude runs" = "Como o Claude é executado";
+"Hide the island over long app menus" = "Ocultar a ilha em apps com menus longos";
+"In apps whose menus reach the middle of the menu bar, the island hides until you point at it. Kongi needs Accessibility access to see where an app's menus end. Nothing leaves this Mac." = "Em apps cujos menus chegam ao meio da barra de menus, a ilha fica oculta até você apontar para ela. O Kongi precisa de acesso de Acessibilidade para saber onde os menus terminam. Nada sai deste Mac.";
+"Usage limit reached — sends right after it resets" = "Limite de uso atingido — envia logo depois que ele for redefinido";
+"Waiting for background tasks" = "Aguardando tarefas em segundo plano";

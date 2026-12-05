@@ -155,6 +155,7 @@ final class DeviceEventsMonitor: ObservableObject {
     /// 여러 소식이 한꺼번에 오면 차례로 보여 줍니다 (예전엔 새 소식이 앞의 것을 바로 덮어 휙 지나갔음).
     /// 같은 소식(key)이 바뀐 것이면 줄 세우지 않고 그 자리에서 고칩니다.
     func post(_ notice: Notice, for seconds: Double = 5) {
+        remember(notice)
         guard case let .notice(current)? = event, current.key != notice.key else {
             show(.notice(notice), for: seconds)
             return
@@ -165,6 +166,22 @@ final class DeviceEventsMonitor: ObservableObject {
         let shown = Date().timeIntervalSince(shownAt)
         scheduleClear(after: max(min(clearAt.timeIntervalSinceNow, Self.minimumShown - shown), 0))
     }
+
+    /// 최근 소식 (펼친 섬의 "최근 알림"): 같은 소식은 새것으로 바꿔 맨 앞에, 최대 10개. 앱을 끄면 사라짐.
+    struct Recent: Identifiable, Equatable {
+        let id = UUID()
+        var notice: Notice
+        var date: Date
+    }
+    @Published private(set) var recent: [Recent] = []
+
+    private func remember(_ notice: Notice) {
+        recent.removeAll { $0.notice.key == notice.key }
+        recent.insert(Recent(notice: notice, date: Date()), at: 0)
+        if recent.count > 10 { recent.removeLast(recent.count - 10) }
+    }
+
+    func clearRecent() { recent.removeAll() }
 
     /// 차례를 기다리는 소식 (최대 6개)
     private var waiting: [(notice: Notice, seconds: Double)] = []
@@ -344,7 +361,9 @@ final class DeviceEventsMonitor: ObservableObject {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
         guard AudioObjectHasProperty(object, &address) else { return false }
         var size = UInt32(MemoryLayout<T>.size)
-        return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr
+        return withUnsafeMutableBytes(of: &value) { buffer in
+            AudioObjectGetPropertyData(object, &address, 0, nil, &size, buffer.baseAddress!) == noErr
+        }
     }
 
     private static func defaultDevice(output: Bool) -> AudioObjectID {

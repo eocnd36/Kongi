@@ -6,7 +6,6 @@
     <string name="link_title">Verbunden mit %1$s</string>
     <string name="link_waiting">Suche %1$s in diesem WLAN …</string>
     <string name="allow_tool">%1$s erlauben?</string>
-    <string name="needs_you">%1$s: braucht dich</string>
     <string name="question">Claude hat eine Frage</string>
     <string name="allow">Erlauben</string>
     <string name="deny">Ablehnen</string>
@@ -41,6 +40,8 @@
     <string name="sent_resumed">Die Unterhaltung war beendet und wird im Hintergrund fortgesetzt</string>
     <string name="continue_after_reset">Nach dem Zurücksetzen des Limits fortfahren</string>
     <string name="continue_scheduled">Wird nach dem Zurücksetzen des Limits fortgesetzt</string>
+    <string name="continue_now">Jetzt fortfahren</string>
+    <string name="continue_sent">„Mach dort weiter, wo du aufgehört hast.“ gesendet</string>
     <string name="settings">Einstellungen</string>
     <string name="this_phone">Dieses Telefon</string>
     <string name="connected_mac">Verbundener Mac</string>
@@ -100,4 +101,5 @@
     <string name="continue_answers">Weiter</string>
     <string name="skip">Überspringen</string>
     <string name="cancel">Abbrechen</string>
+    <string name="more_choices">Mehr</string>
 </resources>
